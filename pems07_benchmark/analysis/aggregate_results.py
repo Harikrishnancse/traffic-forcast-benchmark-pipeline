@@ -2,13 +2,18 @@
 
 One row per model: test MAE / RMSE / MAPE, MAE at every reported horizon, spread of the per-window errors, parameters,
 best epoch and time per epoch, plus an overall rank by MAE and a final row with the average over models.
+
+Run on its own (needs the CSVs from export_results.py):   python analysis/aggregate_results.py [--out ...]
 """
 import pandas as pd
 
-from common import model_sort_key
+from common import cli, model_sort_key
 
 
 def aggregate(out):
+    for f in ("horizon_metrics.csv", "run_details.csv", "window_errors.csv"):
+        if not (out / f).exists():
+            raise SystemExit(f"{out / f} is missing: run `python analysis/export_results.py` first")
     hz = pd.read_csv(out / "horizon_metrics.csv")
     details = pd.read_csv(out / "run_details.csv").set_index("model")
     overall = hz[hz.horizon == "overall"].set_index("model")[["MAE", "RMSE", "MAPE_pct"]]
@@ -47,3 +52,12 @@ def to_markdown(table):
                 cells.append(f"{v:.2f}")
         lines.append("| " + " | ".join(cells) + " |")
     return "\n".join(lines) + "\n"
+
+
+def main():
+    _, out, _ = cli(__doc__, need_runs=False)
+    aggregate(out)
+
+
+if __name__ == "__main__":
+    main()

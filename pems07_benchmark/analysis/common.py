@@ -1,4 +1,5 @@
 """Shared helpers for the analysis scripts: find the finished runs, read their saved outputs and logs."""
+import argparse
 import json
 import re
 import sys
@@ -158,3 +159,25 @@ def parse_training_logs(run):
                     if col not in rows[epoch]:        # first one wins: the final re-evaluation repeats the last epoch's test line
                         rows[epoch][col] = float(value.split()[0])
     return pd.DataFrame([rows[e] for e in sorted(rows)])
+
+
+def cli(description, need_runs=True):
+    """Command line shared by the analysis scripts. Returns (config, output folder, runs)."""
+    p = argparse.ArgumentParser(description=description, formatter_class=argparse.RawDescriptionHelpFormatter)
+    p.add_argument("--config", default=None, help="path to config.json (default: next to run_experiments.py)")
+    p.add_argument("--out", default=None, help="results folder (default: analysis.output_dir from config.json)")
+    if need_runs:
+        p.add_argument("--models", nargs="+", default=None, help="default: every model that has a finished run")
+        p.add_argument("--dataset", default=None)
+        p.add_argument("--tag", default="", help="only runs started with this --tag (default: runs without a tag)")
+        p.add_argument("--ckpt-root", default=None, help="checkpoint folder (default: pems07_benchmark/checkpoints)")
+    a = p.parse_args()
+    cfg = load_config(a.config)
+    out = Path(a.out) if a.out else ROOT / cfg["analysis"]["output_dir"]
+    runs = None
+    if need_runs:
+        runs = find_runs(a.models, a.tag, a.dataset, a.ckpt_root)
+        if not runs:
+            raise SystemExit("no finished runs found (a run needs test_metrics.json); check --tag / --models / --dataset")
+        print("runs:", ", ".join(runs))
+    return cfg, out, runs

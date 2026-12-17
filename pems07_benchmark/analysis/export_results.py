@@ -8,13 +8,15 @@
   run_details.csv                one row per model: settings, parameters, best epoch, timing, test windows
   horizon_metrics.csv            test MAE / RMSE / MAPE overall and at every reported horizon, per model
   selection.json                 which windows / sensors were exported
+
+Run on its own (from pems07_benchmark/):   python analysis/export_results.py [--models ...] [--tag ...] [--out ...]
 """
 import json
 
 import numpy as np
 import pandas as pd
 
-from common import TimeAxis, choose_selection, observed_inputs, open_results, parse_training_logs
+from common import TimeAxis, choose_selection, cli, observed_inputs, open_results, parse_training_logs
 
 
 def export_all(runs, cfg, out):
@@ -106,3 +108,12 @@ def count_parameters(run):
     except Exception as e:                                   # parameter count is informational only
         print(f"  (could not count parameters of {run.model}: {e})")
         return None
+
+
+def main():
+    cfg, out, runs = cli(__doc__)
+    export_all(runs, cfg, out)
+
+
+if __name__ == "__main__":
+    main()

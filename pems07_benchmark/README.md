@@ -54,11 +54,40 @@ CPU is the default; on a CUDA machine (Colab) add `--gpus 0`. BasicTS does not u
 runs are CPU-only (slow, especially DCRNN).
 
 ## Results, comparison and plots (analysis/)
-After training, one command turns every model's latest finished run into CSVs, a comparison table and figures:
+Run these from `pems07_benchmark/` **after training has finished** (a run only counts once it has a `test_metrics.json`;
+nothing here starts automatically).
+
+**Individually, in this order** (the 2nd and 3rd read what the 1st wrote; if you run them first they stop and say so):
 ```bash
-python analysis/run_analysis.py                          # all models that have a finished run
-python analysis/run_analysis.py --models simplegcn stid  # only these;  --tag <t> for runs started with --tag <t>
+python analysis/export_results.py      # 1. predictions, window errors, training logs, run details -> CSV
+python analysis/aggregate_results.py   # 2. final comparison table (comparison.csv / .md)
+python analysis/plot_results.py        # 3. figures
 ```
+Once the CSVs exist you can re-run just one step, e.g. only `plot_results.py` after changing `plot_windows` in config.json.
+
+**Combined, in one command:**
+```bash
+python analysis/run_analysis.py                            # export + aggregate + plot
+python analysis/run_analysis.py --steps export aggregate   # same without the figures (steps: export, aggregate, plot)
+```
+
+**Chained after training** (the analysis only starts if training exits without an error):
+```bash
+nohup sh -c "python run_experiments.py --models simplegcn stid stgcn agcrn --gpus 0 && python analysis/run_analysis.py" > logs/full_run.log 2>&1 &
+```
+
+**Options**
+
+| Flag | Works with | Meaning |
+|---|---|---|
+| `--models simplegcn stid` | export, plot, run_analysis | only these models (default: every model with a finished run) |
+| `--tag <t>` | export, plot, run_analysis | use runs started with `run_experiments.py --tag <t>` (default: runs without a tag; e.g. `--tag timing` for the 1-epoch timing runs) |
+| `--out <folder>` | all | results folder (default: `analysis.output_dir` in config.json, i.e. `results/`) |
+| `--dataset`, `--ckpt-root`, `--config` | export, plot, run_analysis | pick a dataset, a checkpoint folder, another config.json |
+
+`aggregate_results.py` only reads the CSVs, so it takes `--out` (and `--config`) but not `--models` / `--tag`: if you exported
+with a different `--out`, pass the same one to it.
+
 Everything is written to `results/` (folder set by `analysis.output_dir` in config.json):
 
 | File | Content |
@@ -108,6 +137,11 @@ python run_experiments.py --models simplegcn stid stgcn agcrn --gpus 0 --epochs 
 # 6. full run, in the background so it survives a closed terminal
 mkdir -p logs && nohup python run_experiments.py --models simplegcn stid stgcn agcrn --gpus 0 > logs/full_run.log 2>&1 &
 tail -f logs/full_run.log
+
+# 7. when training has finished (it is NOT started automatically): CSVs, comparison table and figures -> results/
+python analysis/export_results.py
+python analysis/aggregate_results.py
+python analysis/plot_results.py
 ```
 Results: `checkpoints/<model>/PEMS07_30_288_288/<hash>/test_metrics.json`. `--gpus 0` is the first GPU (`--gpus 1`: the second).
 If a run is too slow, shorten it from the command line (`--epochs 15 --train-stride 4`) or in `config.json`; if AGCRN runs out

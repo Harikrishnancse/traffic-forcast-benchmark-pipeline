@@ -1,4 +1,10 @@
-"""Post-process finished runs: CSV exports, aggregated comparison, figures. Run from pems07_benchmark/:
+"""Convenience wrapper: runs the three analysis steps in one go. Each step is also its own script:
+
+    python analysis/export_results.py     predictions, window errors, training logs, run details -> CSV
+    python analysis/aggregate_results.py  comparison.csv / comparison.md (needs the export first)
+    python analysis/plot_results.py       figures (needs the export first)
+
+Run from pems07_benchmark/:
 
     python analysis/run_analysis.py                          # latest finished run of every model
     python analysis/run_analysis.py --models simplegcn stid  # only these

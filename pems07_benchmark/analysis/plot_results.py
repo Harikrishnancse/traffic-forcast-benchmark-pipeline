@@ -5,6 +5,8 @@
   metrics_comparison.png        test MAE / RMSE / MAPE per model
   horizon_mae.png               test MAE against forecast horizon
   window_error_over_time.png    MAE of every test window along the test period
+
+Run on its own (needs the CSVs from export_results.py):   python analysis/plot_results.py [--models ...] [--tag ...] [--out ...]
 """
 import json
 
@@ -16,7 +18,7 @@ import matplotlib.ticker  # noqa: E402
 import numpy as np  # noqa: E402
 import pandas as pd  # noqa: E402
 
-from common import TimeAxis, model_color, observed_inputs, open_results  # noqa: E402
+from common import TimeAxis, cli, model_color, observed_inputs, open_results  # noqa: E402
 
 INK, INK_2, GRID = "#191919", "#666666", "#e6e6e6"
 DASHES = ["-", (0, (5, 2)), (0, (1, 1.6)), (0, (5, 2, 1, 2)), (0, (3, 1, 1, 1)), (0, (7, 2))]   # secondary encoding besides colour
@@ -35,6 +37,9 @@ def style_of(models):
 
 
 def plot_all(runs, cfg, out):
+    for f in ("selection.json", "training_log.csv", "horizon_metrics.csv", "window_errors.csv"):
+        if not (out / f).exists():
+            raise SystemExit(f"{out / f} is missing: run `python analysis/export_results.py` first")
     fig_dir = out / "figures"
     fig_dir.mkdir(parents=True, exist_ok=True)
     models = list(runs)
@@ -146,3 +151,12 @@ def window_error_over_time(out, fig_dir, models):
     fig.tight_layout()
     fig.savefig(fig_dir / "window_error_over_time.png", dpi=150)
     plt.close(fig)
+
+
+def main():
+    cfg, out, runs = cli(__doc__)
+    plot_all(runs, cfg, out)
+
+
+if __name__ == "__main__":
+    main()
