@@ -44,5 +44,18 @@
         "mtgnn":     {"hidden_size": 32, "layers": 3},
         "agcrn":     {"hidden_size": 64, "embed_dim": 10, "cheb_k": 2, "checkpoint_every": 24,
                     "training": {"batch_size": 16}}
+    },
+
+    "analysis": {
+        "output_dir": "results",
+        "start_time": "2017-05-01 00:00",
+        "num_windows": 6,
+        "window_indices": null,
+        "num_sensors": 6,
+        "sensor_ids": null,
+        "sensor_seed": 0,
+        "plot_context_steps": 144,
+        "plot_windows": 2,
+        "plot_sensors": 4
     }
 }

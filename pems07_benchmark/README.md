@@ -14,8 +14,8 @@ traffic-ML-baseline-models/
     ├── run_experiments.py    train + evaluate any registered model with the BasicTS pipeline
     ├── registry.py           name -> (model class, config class, fallback params); real values come from config.json
     ├── my_models/            your models: simple GCN, DCRNN, STGCN, MTGNN, AGCRN (PyG / PyG-Temporal layers)
-    ├── make_colab_notebook.py  regenerates PeMS07_BasicTS_GPU.ipynb (self-contained Colab notebook with this code embedded)
-    ├── PeMS07_BasicTS_GPU.ipynb  GPU run of simplegcn / stid / stgcn / agcrn (re-generate after any code or config change)
+    ├── PeMS07_BasicTS_GPU.ipynb  GPU run of simplegcn / stid / stgcn / agcrn (self-contained: embeds the code, so it must be updated by hand if the code or config.json change)
+    ├── analysis/             post-processing: CSV exports, aggregated comparison, figures (see below)
     ├── requirements.txt
     ├── datasets/             created by prepare_pems07.py
     └── checkpoints/          created by BasicTS (weights, logs, test predictions)
@@ -52,6 +52,33 @@ python run_experiments.py --models simplegcn
 ```
 CPU is the default; on a CUDA machine (Colab) add `--gpus 0`. BasicTS does not use Apple's MPS GPU, so on this Mac
 runs are CPU-only (slow, especially DCRNN).
+
+## Results, comparison and plots (analysis/)
+After training, one command turns every model's latest finished run into CSVs, a comparison table and figures:
+```bash
+python analysis/run_analysis.py                          # all models that have a finished run
+python analysis/run_analysis.py --models simplegcn stid  # only these;  --tag <t> for runs started with --tag <t>
+```
+Everything is written to `results/` (folder set by `analysis.output_dir` in config.json):
+
+| File | Content |
+|---|---|
+| `predictions_<model>.csv` | actual vs predicted, every forecast step, for the selected windows x sensors (one file per model) |
+| `predictions_all_models.csv` | the same rows with one `pred_<model>` column per model |
+| `inputs_subset.csv` | the observed input flow of the selected windows / sensors |
+| `window_errors.csv` | MAE / RMSE / MAPE of **every** test window, per model |
+| `training_log.csv` | one row per epoch per model: train / val / test loss, MAE, RMSE, MAPE, learning rate, seconds |
+| `run_details.csv` | per model: settings, parameters, best epoch, time per epoch, number of test windows, run folder |
+| `horizon_metrics.csv` | test MAE / RMSE / MAPE overall and at each reported horizon |
+| `comparison.csv` / `comparison.md` | **final aggregation**: one row per model + average, ranked by MAE |
+| `figures/forecast_window<W>.png` | input + actual + every model's forecast, one panel per sensor |
+| `figures/training_curves.png`, `metrics_comparison.png`, `horizon_mae.png`, `window_error_over_time.png` | training curves, metric bars, error by horizon, error along the test period |
+
+The full test set can be billions of values (stride 1: about 5 GB per array per model), so the prediction CSVs cover a
+selection: `analysis.num_windows` evenly spaced test windows (or `window_indices`) and `analysis.num_sensors` sensors
+(random with `sensor_seed`, or `sensor_ids`). Window errors and all summary metrics use **every** test window. BasicTS's
+own `test_results/` (raw arrays) stays in `checkpoints/` and is read lazily, never loaded whole. Models are only directly
+comparable if they ran with the same window settings; the script warns when they did not.
 
 ## Running on a GPU machine (terminal)
 Alternative: `PeMS07_BasicTS_GPU.ipynb` does the same in Colab. Start from the project root (the folder that holds `pems07_benchmark/`).

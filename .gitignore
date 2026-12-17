@@ -12,7 +12,6 @@ data/
 pems07_benchmark/datasets/
 pems07_benchmark/checkpoints/
 pems07_benchmark/logs/
-pems07_benchmark/results_summary.csv
 
 .DS_Store
 .claude/
