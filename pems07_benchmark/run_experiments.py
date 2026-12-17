@@ -169,6 +169,10 @@ def main():
     a = parse()
     cfg = load_config(a.config)
     s = resolve(a, cfg)
+    if s.gpus is not None and "CUDA_VISIBLE_DEVICES" not in os.environ:
+        # BasicTS needs the GPUs asked for to be the only ones visible: "--gpus 1" uses physical GPU 1 and nothing else
+        os.environ["CUDA_VISIBLE_DEVICES"] = str(s.gpus)
+        s.gpus = ",".join(str(i) for i in range(len(str(s.gpus).split(","))))
     regular = get_regular_settings(s.dataset)
     with open(f"datasets/{s.dataset}/meta.json") as f:
         meta = json.load(f)

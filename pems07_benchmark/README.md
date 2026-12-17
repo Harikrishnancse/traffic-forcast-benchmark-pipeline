@@ -144,7 +144,7 @@ python analysis/export_results.py
 python analysis/aggregate_results.py
 python analysis/plot_results.py
 ```
-Results: `checkpoints/<model>/PEMS07_30_288_288/<hash>/test_metrics.json`. `--gpus 0` is the first GPU (`--gpus 1`: the second).
+Results: `checkpoints/<model>/PEMS07_30_288_288/<hash>/test_metrics.json`. `--gpus 0` uses GPU 0 and `--gpus 1` uses GPU 1 (the script hides the other GPUs itself, so this also works on a multi-GPU machine). To use two GPUs at once, run two models in two terminals, one per `--gpus`.
 If a run is too slow, shorten it from the command line (`--epochs 15 --train-stride 4`) or in `config.json`; if AGCRN runs out
 of GPU memory, add `--batch-size 8` for it. To keep the checkpoints and logs out of git, they are in the repo's `.gitignore`.
 
