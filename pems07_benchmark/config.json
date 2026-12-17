@@ -4,6 +4,7 @@
     "dataset": {
         "name": "PEMS07",
         "raw_dir": "../data/PEMS07_tsl",
+        "raw_url": "https://huggingface.co/datasets/torchspatiotemporal/ProcessedDatasets/resolve/v1.0.0/traffic/pems07.zip",
         "base_steps_per_day": 288,
         "aggregate_steps": 1,
         "split": {"train": 0.6, "val": 0.2, "test": 0.2},

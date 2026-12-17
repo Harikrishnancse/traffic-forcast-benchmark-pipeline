@@ -123,11 +123,12 @@ pip install torch torch_geometric easy-torch==1.3.3 tables transformers easydict
 pip install --no-deps torch-geometric-temporal
 python -c "import torch; print(torch.cuda.is_available(), torch.cuda.get_device_name(0))"   # skip `torch` above if CUDA torch is already installed
 
-# 3. raw data (not in the repo): run from the machine that has it, then it must hold pems07.npz + distance_matrix.npy
-mkdir -p data      # on the GPU machine
-scp -r data/PEMS07_tsl <user>@<gpu-host>:<path>/traffic-ML-baseline-models/data/     # from the machine that has the data
+# 3. raw data is not in the repo: `prepare_pems07.py` (step 4) downloads it automatically the first time (about 43 MB,
+#    URL = dataset.raw_url in config.json) and converts it into ../data/PEMS07_tsl/. Nothing to do here.
+#    (Already have the data on another machine? Copy it instead:  scp -r data/PEMS07_tsl <user>@<gpu-host>:<path>/traffic-ML-baseline-models/data/
+#     and run step 4 with --no-download to forbid any download.)
 
-# 4. build the dataset, check that the models build
+# 4. build the dataset (downloads the raw data first if it is missing), check that the models build
 cd pems07_benchmark && python prepare_pems07.py
 python run_experiments.py --models simplegcn stid stgcn agcrn --gpus 0 --dry-run
 
