@@ -1,0 +1,25 @@
+# Environment for pems07_benchmark (BasicTS is used from ../BasicTS/src, not installed, so it stays untouched).
+# NOT TESTED YET: BasicTS 1.1 pins several packages for older Pythons; relax a pin if pip complains on Python 3.13
+# (a Python 3.10 / 3.11 environment is the safest choice).
+torch
+torch_geometric
+numpy
+pandas
+scikit-learn
+scipy
+tqdm
+tensorboard
+easydict
+packaging
+setproctitle
+sympy
+openpyxl
+tables
+transformers          # imported by some BasicTS models; BasicTS pins 4.40.1
+easy-torch==1.3.3     # BasicTS's training backend
+matplotlib
+networkx
+# torch-geometric-temporal must be installed WITHOUT its dependencies (it asks for torch_scatter / torch_sparse, which
+# have no prebuilt wheels for recent Python / PyTorch; my_models/pygt_compat.py stands in for the one import that needs it):
+#   pip install --no-deps torch-geometric-temporal
+#   pip install cython decorator

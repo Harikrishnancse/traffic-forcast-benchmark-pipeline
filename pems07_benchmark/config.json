@@ -1,0 +1,48 @@
+{
+    "_comment": "Single place for every experiment setting. Command-line flags of run_experiments.py / prepare_pems07.py override these values. Changing anything under 'dataset' needs `python prepare_pems07.py` to be re-run.",
+
+    "dataset": {
+        "name": "PEMS07",
+        "raw_dir": "../data/PEMS07_tsl",
+        "base_steps_per_day": 288,
+        "aggregate_steps": 1,
+        "split": {"train": 0.6, "val": 0.2, "test": 0.2},
+        "norm_each_channel": false,
+        "rescale": true,
+        "null_val": 0.0,
+        "metrics": ["MAE", "RMSE", "MAPE"]
+    },
+
+    "window": {
+        "input_len": 288,
+        "output_len": 288,
+        "train_stride": 1,
+        "eval_stride": 1,
+        "horizons": [12, 72, 144, 288]
+    },
+
+    "training": {
+        "epochs": 30,
+        "patience": 10,
+        "batch_size": 64,
+        "lr": 0.001,
+        "weight_decay": 0.0,
+        "lr_milestones": [15, 25],
+        "lr_gamma": 0.5,
+        "clip_grad": 5.0,
+        "loss": "MAE",
+        "seed": 0,
+        "gpus": null
+    },
+
+    "models": {
+        "default": ["simplegcn","stid","stgcn","agcrn"],
+        "simplegcn": {"hidden_size": 64, "num_layers": 2, "dropout": 0.1},
+        "stid":      {"if_time_in_day": true, "if_day_in_week": true},
+        "dcrnn":     {"hidden_size": 64, "max_diffusion_step": 2},
+        "stgcn":     {"hidden_size": 64, "kernel_size": 3, "cheb_k": 3},
+        "mtgnn":     {"hidden_size": 32, "layers": 3},
+        "agcrn":     {"hidden_size": 64, "embed_dim": 10, "cheb_k": 2, "checkpoint_every": 24,
+                    "training": {"batch_size": 16}}
+    }
+}
