@@ -11,3 +11,6 @@ model_weights/**/*.pth
 
 # OS
 .DS_Store
+
+# Run logs from run_all.sh
+logs/
