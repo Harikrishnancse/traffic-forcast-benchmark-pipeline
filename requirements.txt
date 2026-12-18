@@ -1,6 +1,14 @@
+# Python 3.10 / 3.11. OpenCity's code uses np.mat (removed in NumPy 2), so NumPy must stay < 2,
+# and pandas / scipy / tslearn are pinned to versions that still support NumPy 1.x.
+#
+# GPU machine: install the CUDA build of torch first if the default one does not match your driver, e.g.
+#   pip install torch --index-url https://download.pytorch.org/whl/cu124
+# then:  pip install -r requirements.txt
+# If fastdtw fails to build:  pip install --no-build-isolation fastdtw   (needs numpy installed first)
+torch>=2.0
+numpy>=1.21,<2
+pandas>=1.5,<2.3
+scipy>=1.9,<1.15
+tslearn>=0.6,<0.7
 fastdtw
-numpy
-pandas
-scipy
 tqdm
-tslearn
