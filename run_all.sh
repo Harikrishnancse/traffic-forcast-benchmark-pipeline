@@ -6,7 +6,7 @@
 #   FINETUNE=1 bash run_all.sh      # also OpenCity linear-probe fine-tuning ("-mode eval")
 #   EPOCHS=30 GPU=0 bash run_all.sh # defaults shown
 #
-# Needs: data/PEMS07M/PEMS07M.npz (+ _rn_adj.npy) and model_weights/OpenCity/OpenCity-{plus,base,mini}.pth
+# Needs: data/PEMS07M/ and model_weights/OpenCity/OpenCity-{plus,base,mini}.pth  ->  bash download_data.sh
 # Logs:  logs/<run>.log  (each ends with "Average Horizon, MAE: ..., RMSE: ..., MAPE: ...")
 
 set -u
