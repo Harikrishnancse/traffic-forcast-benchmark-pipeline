@@ -61,6 +61,8 @@ def parse_args(device):
     args.add_argument('-mape_thresh', default=config['test']['mape_thresh'], type=float)
     # log
     args.add_argument('-log_dir', default='./', type=str)
+    # benchmark: test predictions are saved to results/<dataset>/<run_name>/ (default name derived from model/mode)
+    args.add_argument('-run_name', default='', type=str)
     args.add_argument('-log_step', default=config['log']['log_step'], type=int)
     args.add_argument('-save_step', default=config['log']['save_step'], type=int)
     args, _ = args.parse_known_args()

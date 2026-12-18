@@ -5,15 +5,18 @@
 #   bash run_all.sh                 # baselines + OpenCity zero-shot
 #   FINETUNE=1 bash run_all.sh      # also OpenCity linear-probe fine-tuning ("-mode eval")
 #   EPOCHS=30 GPU=0 bash run_all.sh # defaults shown
+#   BASELINES="STGCN MTGNN" bash run_all.sh   # choose baselines (default: STGCN AGCRN GWN)
 #
 # Needs: data/PEMS07M/ and model_weights/OpenCity/OpenCity-{plus,base,mini}.pth  ->  bash download_data.sh
 # Logs:  logs/<run>.log  (each ends with "Average Horizon, MAE: ..., RMSE: ..., MAPE: ...")
+# Predictions: results/PEMS07M/<run>/predictions.npy (every test window), then analysis/compare.py
+#              writes results/PEMS07M/summary.csv and per_horizon.csv
 
 set -u
 EPOCHS="${EPOCHS:-30}"
 GPU="${GPU:-0}"
 FINETUNE="${FINETUNE:-0}"
-BASELINES="${BASELINES:-STGCN TGCN AGCRN GWN MTGNN ASTGCN STSGCN MSDR PDFormer STWA}"
+BASELINES="${BASELINES:-STGCN AGCRN GWN}"   # all available: STGCN TGCN AGCRN GWN MTGNN ASTGCN STSGCN MSDR PDFormer STWA
 
 cd "$(dirname "$0")"
 mkdir -p logs
@@ -24,7 +27,7 @@ export CUDA_VISIBLE_DEVICES="$GPU"   # one GPU; otherwise the code uses DataPara
 run() {   # run <log name> <Run.py args...>
     local name="$1"; shift
     echo "=== $name  ($(date '+%F %T'))"
-    python Run.py "$@" 2>&1 | tee "$LOGS/$name.log"
+    python Run.py "$@" -run_name "$name" 2>&1 | tee "$LOGS/$name.log"
 }
 
 # 1. Baselines: train + test
@@ -46,6 +49,6 @@ for SIZE in plus base mini; do
     fi
 done
 
-# 3. Summary
-echo; echo "=== Results (Average Horizon over 288 steps)"
-grep -H "Average Horizon" "$LOGS"/*.log | sed "s|$LOGS/||"
+# 3. Compare all runs from their saved predictions
+cd ..
+python analysis/compare.py --dataset PEMS07M

@@ -14,3 +14,6 @@ model_weights/**/*.pth
 
 # Run logs from run_all.sh
 logs/
+
+# Saved predictions and comparison tables (large .npy files)
+results/

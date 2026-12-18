@@ -149,6 +149,7 @@ class Trainer(object):
             total_count = 0
             total_mape_count = 0
             total_batch = 0
+            all_preds, all_trues = [], []   # benchmark: keep every test window's prediction
             for inputs, targets in test_dataloader:
                 inputs, targets = inputs.squeeze(0).to(args.device), targets.squeeze(0).to(args.device)
                 select_dataset = get_key_from_value(args.num_nodes_dict, inputs.shape[2])
@@ -158,6 +159,8 @@ class Trainer(object):
                     y_lbl = scaler_dict[select_dataset].inverse_transform(targets[..., :args.output_dim])
                 else:
                     y_lbl = targets[..., :args.output_dim]
+                all_preds.append(output[..., 0].float().cpu().numpy())
+                all_trues.append(y_lbl[..., 0].float().cpu().numpy())
                 batch_mae, batch_rmse, batch_mape, batch_mse, corr, mae_count, rmse_count, mse_count, mape_count = \
                     All_Metrics(output, y_lbl, args.mae_thresh, args.mape_thresh)
                 mae += batch_mae * mae_count
@@ -176,3 +179,34 @@ class Trainer(object):
 
         logger.info("Average Horizon, MAE: {:.2f}, RMSE: {:.2f}, MAPE: {:.4f}%, CORR:{:.4f}".format(
             mae, rmse, mape * 100, corr))
+        save_predictions(args, all_preds, all_trues,
+                         {'MAE': float(mae), 'RMSE': float(rmse), 'MAPE': float(mape)}, logger)
+
+
+def save_predictions(args, preds, trues, metrics, logger):
+    """Benchmark: save every test window's prediction and ground truth (real units).
+
+    results/<dataset>/<run_name>/predictions.npy, targets.npy : [num_windows, pred_len, num_nodes]
+    Window i is the i-th test window in time order (its targets start i steps after the first target).
+    """
+    import json
+    if len(args.dataset_use) != 1:
+        logger.info('Predictions are saved only for single-dataset runs; skipped.')
+        return
+    run_name = args.run_name or (args.model if args.mode == 'ori' else
+                                 '{}-{}-{}'.format(args.model, args.mode,
+                                                   os.path.splitext(os.path.basename(args.load_pretrain_path))[0]))
+    repo_dir = os.path.dirname(os.path.dirname(os.path.abspath(args.log_dir)))   # log_dir = <repo>/model_weights/<model>
+    out_dir = os.path.join(repo_dir, 'results', args.dataset_use[0], run_name)
+    os.makedirs(out_dir, exist_ok=True)
+    np.save(os.path.join(out_dir, 'predictions.npy'), np.concatenate(preds).astype(np.float32))
+    np.save(os.path.join(out_dir, 'targets.npy'), np.concatenate(trues).astype(np.float32))
+    meta = {'run_name': run_name, 'model': args.model, 'mode': args.mode, 'dataset': args.dataset_use[0],
+            'his': args.his, 'pred': args.pred, 'val_ratio': args.val_ratio, 'test_ratio': args.test_ratio,
+            'epochs': args.epochs, 'batch_size': args.batch_size, 'seed': args.seed,
+            'load_pretrain_path': args.load_pretrain_path if args.mode != 'ori' else None,
+            'mae_thresh': args.mae_thresh, 'mape_thresh': args.mape_thresh,
+            'average_horizon_metrics': metrics, 'saved_at': time.strftime('%Y-%m-%d %H:%M:%S')}
+    with open(os.path.join(out_dir, 'meta.json'), 'w') as f:
+        json.dump(meta, f, indent=2)
+    logger.info('Saved test predictions to {}'.format(out_dir))
