@@ -1,0 +1,13 @@
+# Python environment
+.venv/
+__pycache__/
+*.pyc
+
+# Datasets (download from https://huggingface.co/datasets/hkuds/OpenCity-dataset) and generated caches
+data/*/
+
+# Model checkpoints (download from https://huggingface.co/hkuds/OpenCity-Plus, -Base, -Mini)
+model_weights/**/*.pth
+
+# OS
+.DS_Store
