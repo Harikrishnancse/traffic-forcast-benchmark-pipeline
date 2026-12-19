@@ -57,6 +57,16 @@ def get_predictor_params(args):
     elif args.model == 'OpenCity':
         from model.OpenCity.args import parse_args
         args_predictor = parse_args(parser_pred, args)
+    # ---- models added for this benchmark ----
+    elif args.model == 'CustomGCN':
+        from model.CustomGCN.args import parse_args
+        args_predictor = parse_args(args.dataset_use, args.num_nodes_dict, parser_pred)
+    elif args.model == 'CustomGNN':
+        from model.CustomGNN.args import parse_args
+        args_predictor = parse_args(args.dataset_use, args.num_nodes_dict, parser_pred)
+    elif args.model == 'Chronos':
+        from model.Chronos.args import parse_args
+        args_predictor = parse_args(args.dataset_use, args.num_nodes_dict, parser_pred)
     else:
         raise ValueError
 

@@ -50,12 +50,26 @@ class Traffic_model(nn.Module):
         elif self.model == 'OpenCity':
             from OpenCity.OpenCity import OpenCity
             self.predictor = OpenCity(args_predictor, args.dataset_use, args.device, dim_in)
+        # ---- models added for this benchmark ----
+        elif self.model == 'CustomGCN':
+            from CustomGCN.CustomGCN import CustomGCN
+            self.predictor = CustomGCN(args_predictor, args.device, dim_in, dim_out)
+        elif self.model == 'CustomGNN':
+            from CustomGNN.CustomGNN import CustomGNN
+            args_predictor.interval = getattr(args, 'interval', 5)   # sampling interval (min), set by the data loader
+            self.predictor = CustomGNN(args_predictor, args.device, dim_in, dim_out)
+        elif self.model == 'Chronos':
+            from Chronos.Chronos import Chronos
+            self.predictor = Chronos(args_predictor, args.device, dim_in)
         else:
             raise ValueError
 
     def forward(self, source, label, select_dataset, batch_seen=None):
         if self.model == 'OpenCity':
             x_predic = self.predictor(source, label, select_dataset)
+        elif self.model == 'CustomGNN':
+            # value + raw calendar features (time of day, day of week)
+            x_predic = self.predictor(source[..., 0:self.input_base_dim + 2], select_dataset)
         else:
             x_predic = self.predictor(source[..., 0:self.input_base_dim], select_dataset)
         return x_predic

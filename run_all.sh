@@ -1,54 +1,121 @@
 #!/usr/bin/env bash
-# Run the full PEMS07M benchmark on one GPU (288 -> 288, OpenCity's default in conf/general_conf/pretrain.conf).
+# Run the PEMS07M benchmark on one GPU (288 -> 288, OpenCity's default in conf/general_conf/pretrain.conf).
 #
-# Usage (from the repo root, with the venv active):
-#   bash run_all.sh                 # baselines + OpenCity zero-shot
-#   FINETUNE=1 bash run_all.sh      # also OpenCity linear-probe fine-tuning ("-mode eval")
-#   EPOCHS=30 GPU=0 bash run_all.sh # defaults shown
-#   BASELINES="STGCN MTGNN" bash run_all.sh   # choose baselines (default: STGCN AGCRN GWN)
+# Every run has tags; pick runs by tag or by name (from the repo root, with the venv active):
+#   bash run_all.sh                          # default: STGCN AGCRN GWN + OpenCity zero-shot (as before)
+#   TAGS=new bash run_all.sh                 # only the newly added models: CustomGCN, CustomGNN, Chronos
+#   TAGS="custom" bash run_all.sh            # CustomGCN + CustomGNN
+#   TAGS="stfm" bash run_all.sh              # spatio-temporal foundation models (OpenCity + Chronos-2/3)
+#   TAGS="new,opencity" bash run_all.sh      # several tags: a run is picked if it has any of them
+#   MODELS="CustomGNN Chronos2-zeroshot" bash run_all.sh    # exact run names
+#   LIST=1 bash run_all.sh                   # list every run with its tags, run nothing
+#   DRY_RUN=1 TAGS=new bash run_all.sh       # print the commands only
+#   FINETUNE=1 bash run_all.sh               # default set + OpenCity linear-probe fine-tuning
+#   BASELINES="STGCN MTGNN" bash run_all.sh  # change which baselines are in the default set
+#   EPOCHS=30 GPU=0 bash run_all.sh          # defaults shown
 #
+# Tags: default, baseline, gcn, gnn, transformer, opencity, stfm, tsfm, chronos, zeroshot, finetune, new, custom
 # Needs: data/PEMS07M/ and model_weights/OpenCity/OpenCity-{plus,base,mini}.pth  ->  bash download_data.sh
+#        Chronos runs: pip install "chronos-forecasting>=3.0"  (weights download from Hugging Face on first run)
 # Logs:  logs/<run>.log  (each ends with "Average Horizon, MAE: ..., RMSE: ..., MAPE: ...")
 # Predictions: results/PEMS07M/<run>/predictions.npy (every test window), then analysis/compare.py
-#              writes results/PEMS07M/summary.csv and per_horizon.csv
+#              writes results/PEMS07M/summary.csv and per_horizon.csv (all runs saved so far)
 
 set -u
 EPOCHS="${EPOCHS:-30}"
 GPU="${GPU:-0}"
 FINETUNE="${FINETUNE:-0}"
-BASELINES="${BASELINES:-STGCN AGCRN GWN}"   # all available: STGCN TGCN AGCRN GWN MTGNN ASTGCN STSGCN MSDR PDFormer STWA
+BASELINES="${BASELINES:-STGCN AGCRN GWN}"
+TAGS="${TAGS:-}"
+MODELS="${MODELS:-}"
+LIST="${LIST:-0}"
+DRY_RUN="${DRY_RUN:-0}"
+
+PLUS="--embed_dim 512 --skip_dim 512 --enc_depth 6"
+BASE="--embed_dim 256 --skip_dim 256 --enc_depth 3"
+MINI="--embed_dim 128 --skip_dim 128 --enc_depth 3"
+TRAIN="--real_value False --epochs $EPOCHS"
+
+# run name | tags | Run.py arguments
+REGISTRY="
+STGCN|baseline gcn|-mode ori -model STGCN $TRAIN
+TGCN|baseline gcn|-mode ori -model TGCN $TRAIN
+AGCRN|baseline gcn|-mode ori -model AGCRN $TRAIN
+ASTGCN|baseline gcn|-mode ori -model ASTGCN $TRAIN
+STSGCN|baseline gcn|-mode ori -model STSGCN $TRAIN
+GWN|baseline gnn|-mode ori -model GWN $TRAIN
+MTGNN|baseline gnn|-mode ori -model MTGNN $TRAIN
+MSDR|baseline gnn|-mode ori -model MSDR $TRAIN
+PDFormer|baseline transformer|-mode ori -model PDFormer $TRAIN
+STWA|baseline transformer|-mode ori -model STWA $TRAIN
+OpenCity-plus-zeroshot|default opencity stfm zeroshot|-mode test -model OpenCity -load_pretrain_path OpenCity-plus.pth $PLUS
+OpenCity-base-zeroshot|default opencity stfm zeroshot|-mode test -model OpenCity -load_pretrain_path OpenCity-base.pth $BASE
+OpenCity-mini-zeroshot|default opencity stfm zeroshot|-mode test -model OpenCity -load_pretrain_path OpenCity-mini.pth $MINI
+OpenCity-plus-finetune|opencity stfm finetune|-mode eval -model OpenCity -load_pretrain_path OpenCity-plus.pth -save_pretrain_path OpenCity-plus-ft.pth $PLUS --epochs $EPOCHS
+OpenCity-base-finetune|opencity stfm finetune|-mode eval -model OpenCity -load_pretrain_path OpenCity-base.pth -save_pretrain_path OpenCity-base-ft.pth $BASE --epochs $EPOCHS
+OpenCity-mini-finetune|opencity stfm finetune|-mode eval -model OpenCity -load_pretrain_path OpenCity-mini.pth -save_pretrain_path OpenCity-mini-ft.pth $MINI --epochs $EPOCHS
+CustomGCN|new custom gcn|-mode ori -model CustomGCN -save_pretrain_path CustomGCN.pth $TRAIN
+CustomGNN|new custom gnn|-mode ori -model CustomGNN -save_pretrain_path CustomGNN.pth $TRAIN
+Chronos2-zeroshot|new stfm tsfm chronos zeroshot|-mode test -model Chronos --real_value True --chronos_model amazon/chronos-2 --chronos_multivariate True
+Chronos3-base-zeroshot|new stfm tsfm chronos zeroshot|-mode test -model Chronos --real_value True --chronos_model amazon/chronos-3-base --chronos_multivariate True
+ChronosBolt-base-zeroshot|new tsfm chronos zeroshot|-mode test -model Chronos --real_value True --chronos_model amazon/chronos-bolt-base --chronos_multivariate False
+"
+
+has_word() {   # has_word "<words>" <word>
+    case " $(echo "$1" | tr ',' ' ') " in *" $2 "*) return 0 ;; esac
+    return 1
+}
+
+selected() {   # selected <name> <tags>
+    local name="$1" tags="$2" t
+    if [ -n "$MODELS" ]; then has_word "$MODELS" "$name"; return; fi
+    if [ -n "$TAGS" ]; then
+        for t in $(echo "$TAGS" | tr ',' ' '); do has_word "$tags" "$t" && return 0; done
+        return 1
+    fi
+    has_word "$BASELINES" "$name" && has_word "$tags" baseline && return 0
+    has_word "$tags" default && return 0
+    [ "$FINETUNE" = "1" ] && has_word "$tags" finetune && return 0
+    return 1
+}
 
 cd "$(dirname "$0")"
+if [ "$LIST" = "1" ]; then
+    printf '%-28s %s\n' RUN TAGS
+    echo "$REGISTRY" | while IFS='|' read -r name tags rest; do
+        [ -n "$name" ] && printf '%-28s %s\n' "$name" "$tags"
+    done
+    exit 0
+fi
+
 mkdir -p logs
 LOGS="$(pwd)/logs"
 cd model
 export CUDA_VISIBLE_DEVICES="$GPU"   # one GPU; otherwise the code uses DataParallel over all GPUs
 
-run() {   # run <log name> <Run.py args...>
-    local name="$1"; shift
-    echo "=== $name  ($(date '+%F %T'))"
-    python Run.py "$@" -run_name "$name" 2>&1 | tee "$LOGS/$name.log"
-}
-
-# 1. Baselines: train + test
-for M in $BASELINES; do
-    run "$M" -mode ori -model "$M" --real_value False --epochs "$EPOCHS"
-done
-
-# 2. OpenCity: zero-shot (and optionally linear-probe fine-tuning)
-for SIZE in plus base mini; do
-    case $SIZE in
-        plus) DIMS="--embed_dim 512 --skip_dim 512 --enc_depth 6" ;;
-        base) DIMS="--embed_dim 256 --skip_dim 256 --enc_depth 3" ;;
-        mini) DIMS="--embed_dim 128 --skip_dim 128 --enc_depth 3" ;;
-    esac
-    run "OpenCity-$SIZE-zeroshot" -mode test -model OpenCity -load_pretrain_path "OpenCity-$SIZE.pth" $DIMS
-    if [ "$FINETUNE" = "1" ]; then
-        run "OpenCity-$SIZE-finetune" -mode eval -model OpenCity -load_pretrain_path "OpenCity-$SIZE.pth" \
-            -save_pretrain_path "OpenCity-$SIZE-ft.pth" $DIMS --epochs "$EPOCHS"
+ran=0
+while IFS='|' read -r name tags rest <&3; do
+    [ -z "$name" ] && continue
+    selected "$name" "$tags" || continue
+    ran=$((ran + 1))
+    echo "=== $name  [$tags]  ($(date '+%F %T'))"
+    if [ "$DRY_RUN" = "1" ]; then
+        echo "python Run.py $rest -run_name $name"
+        continue
     fi
-done
+    # shellcheck disable=SC2086
+    python Run.py $rest -run_name "$name" 2>&1 | tee "$LOGS/$name.log"
+done 3<<EOF
+$REGISTRY
+EOF
 
-# 3. Compare all runs from their saved predictions
-cd ..
-python analysis/compare.py --dataset PEMS07M
+if [ "$ran" = "0" ]; then
+    echo "No run matches TAGS='$TAGS' MODELS='$MODELS'. See: LIST=1 bash run_all.sh"
+    exit 1
+fi
+
+# Compare all saved runs from their predictions
+if [ "$DRY_RUN" != "1" ]; then
+    cd ..
+    python analysis/compare.py --dataset PEMS07M
+fi

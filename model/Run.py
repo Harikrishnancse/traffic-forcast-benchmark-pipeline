@@ -114,10 +114,12 @@ elif args.loss_func == 'mse':
     loss = torch.nn.MSELoss()
 else:
     raise ValueError
-optimizer = torch.optim.Adam(params=model.parameters(), lr=args.lr_init, eps=1.0e-8, weight_decay=0, amsgrad=False)
+trainable = [p for p in model.parameters() if p.requires_grad]
+# zero-shot hub models (Chronos) have no trainable parameters
+optimizer = torch.optim.Adam(params=trainable, lr=args.lr_init, eps=1.0e-8, weight_decay=0, amsgrad=False) if trainable else None
 
 #learning rate decay
-if args.lr_decay:
+if args.lr_decay and optimizer is not None:
     print('Applying learning rate decay.')
     lr_decay_steps = [int(i) for i in list(args.lr_decay_step.split(','))]
     scheduler = torch.optim.lr_scheduler.MultiStepLR(optimizer=optimizer,
@@ -149,6 +151,9 @@ elif args.mode == 'eval':
 elif args.mode == 'test':
     print_model_parameters(model, only_num=False)
     print("Load saved model")
-    trainer.test(model, trainer.args, scaler_dict, test_dataloader, trainer.logger, path=log_dir + '/' + args.load_pretrain_path)
+    # models whose weights come from Hugging Face inside the model class (no local checkpoint to load)
+    hub_zero_shot = args.model in ('Chronos',)
+    trainer.test(model, trainer.args, scaler_dict, test_dataloader, trainer.logger,
+                 path=None if hub_zero_shot else log_dir + '/' + args.load_pretrain_path)
 else:
     raise ValueError
