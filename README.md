@@ -1,263 +1,253 @@
-# OpenCity: Open Spatio-Temporal Foundation Models for Traffic Prediction
+# Traffic forecasting benchmark (PEMS07M)
 
-<img src='opencity.png' />
+A benchmark of graph deep learning models and spatio-temporal foundation models on **PEMS07M**: 228 sensors, traffic speed in mph, 5-minute sampling. It is the reference for a future Indian-context benchmark.
 
-A pytorch implementation for the paper: [OpenCity: Open Spatio-Temporal Foundation Models for Traffic Prediction](https://arxiv.org/abs/2408.10269)<br />  
+- **Task:** forecast the next 288 steps (24 h) from the last 288 steps (24 h).
+- **Split:** chronological, with train, validation and test at 50 % / 10 % / 40 %. This gives 4,493 test windows.
+- **Metrics:** MAE, RMSE and MAPE. MAE and RMSE skip points where the true value is 0 (missing); MAPE skips points where it is ≤ 0.001. They are reported for the average over all horizon steps and at 1 h, 3 h, 6 h, 12 h and 24 h.
+- **Tested on:** one NVIDIA RTX 4090 (24 GB), Python 3.11, torch 2.14, chronos-forecasting 3.0.0.
 
-[Zhonghang Li](https://scholar.google.com/citations?user=__9uvQkAAAAJ), [Long Xia](https://scholar.google.com/citations?user=NRwerBAAAAAJ), [Lei Shi](https://harryshil.github.io/), [Yong Xu](https://scholar.google.com/citations?user=1hx5iwEAAAAJ), [Dawei Yin](https://www.yindawei.com/), [Chao Huang](https://sites.google.com/view/chaoh)* (*Correspondence)<br />  
+The code base is [OpenCity](https://github.com/HKUDS/OpenCity), extended with run tags, saved test predictions, a comparison script and new models (see [Credits](#credits)).
 
-**[Data Intelligence Lab](https://sites.google.com/view/chaoh/home)@[University of Hong Kong](https://www.hku.hk/)**, [South China University of Technology](https://www.scut.edu.cn/en/), Baidu Inc  
-<!--
------
+---
 
-<a href='https://OpenCity-ST.github.io/'><img src='https://img.shields.io/badge/Project-Page-Green'></a>
-<a href='https://github.com/HKUDS/OpenCity'><img src='https://img.shields.io/badge/Demo-Page-purple'></a> 
-<#><img src='https://img.shields.io/badge/Paper-PDF-orange'></a> 
-[![YouTube](https://badges.aleen42.com/src/youtube.svg)](https://www.youtube.com/watch?v=4BIbQt-EIAM)
- • 🌐 <a href="https://zhuanlan.zhihu.com/p/684785925" target="_blank">中文博客</a>
--->
-This repository hosts the code, data, and model weights of **OpenCity**.
+## 1. Set up a new machine
 
------
-## 🎉 News 
-- [x] [2024.08.21] Release the full paper.
-- [x] [2024.08.20] Add video.
-- [x] [2024.08.15] 🚀🚀 Release the code, model weights and datasets of OpenCity.
-- [x] [2024.08.15] Release baselines codes.
+### 1.1 Requirements
 
+- Linux with an NVIDIA GPU and a working driver (check with `nvidia-smi`). A CPU or a Mac also runs everything, but slowly.
+- Python 3.10 or 3.11, `git`, `curl` and `unzip`.
+- A few GB of disk for data and weights (PEMS07M is 22 MB, the OpenCity checkpoints 130 MB, and the three Chronos checkpoints are the bulk). Each run adds about 2.4 GB of saved predictions in `results/`.
 
-🎯🎯📢📢 We upload the **models** and **data** used in our OpenCity on 🤗 **Huggingface**. We highly recommend referring to the table below for further details: 
+### 1.2 Clone the repository
 
-| 🤗 Huggingface Address                                        | 🎯 Description                                                |
-| ------------------------------------------------------------ | ------------------------------------------------------------ |
-| [https://huggingface.co/hkuds/OpenCity-Plus](https://huggingface.co/hkuds/OpenCity-Plus/tree/main) | It's the model weights of our OpenCity-Plus. |
-| [https://huggingface.co/datasets/hkuds/OpenCity-dataset/tree/main](https://huggingface.co/datasets/hkuds/OpenCity-dataset/tree/main) | We released the datasets used in OpenCity. |
-
-## 👉 TODO 
-...
-
-
------------
-
-## Introduction
-
-<p style="text-align: justify">
-In this work, we aim to unlock new possibilities for building versatile, resilient and adaptive spatio-temporal foundation models for traffic prediction. 
-To achieve this goal, we introduce a novel foundation model, named OpenCity, that can effectively capture and normalize the underlying spatio-temporal patterns from diverse data characteristics, facilitating zero-shot generalization across diverse urban environments. 
-OpenCity integrates the Transformer architecture with graph neural networks to model the complex spatio-temporal dependencies in traffic data. 
-By pre-training OpenCity on large-scale, heterogeneous traffic datasets, we enable the model to learn rich, generalizable representations that can be seamlessly applied to a wide range of traffic forecasting scenarios. 
-Experimental results demonstrate that OpenCity exhibits exceptional zero-shot predictive performance in various traffic prediction tasks.
-</p>
-
-![The detailed framework of the proposed OpenCity.](https://github.com/OpenCity-ST/OpenCity-ST.github.io/blob/main/images/framework.png)
-
-## Main Results
-**Outstanding Zero-shot Prediction Performance.** OpenCity achieves significant zero-shot learning breakthroughs, outperforming most baselines even without fine-tuning. This highlights the approach's robustness and effectiveness at learning complex spatio-temporal patterns in large-scale traffic data, extracting universal insights applicable across downstream tasks.
- 
-![Zero-shot vs. Full-shot.](https://github.com/OpenCity-ST/OpenCity-ST.github.io/blob/main/images/zero-shot.png)
-
-
-
-### Demo Video
-https://github.com/user-attachments/assets/39265dc5-0126-483b-951e-518c6cb210e0
-
------------
-<span id='Usage'/>
-
-## Getting Started
-
-<span id='all_catelogue'/>
-
-### Table of Contents:
-* <a href='#Code Structure'>1. Code Structure</a>
-* <a href='#Environment'>2. Environment </a>
-* <a href='#Training OpenCity'>3. Training OpenCity </a>
-  * <a href='#Preparing Pre-trained Data'>3.1. Preparing Pre-trained Data </a>
-  * <a href='#Pre-training'>3.2. Pre-training </a>
-* <a href='#Evaluating'>4. Evaluating </a>
-****
-
-
-<span id='Code Structure'/>
-
-### 1. Code Structure <a href='#all_catelogue'>[Back to Top]</a>
-
+```bash
+git clone https://github.com/Harikrishnancse/traffic-forcast-benchmark-pipeline.git
 ```
-├── conf/
-│   ├── AGCRN/
-│   │   └── AGCRN.conf
-│   ├── ASTGCN/
-│   │   └── ASTGCN.conf
-│   ├── general_conf/
-│   │   ├── global_baselines.conf
-│   │   └── pretrain.conf
-│   ├── GWN/
-│   │   └── GWN.conf
-│   ├── MSDR/
-│   │   └── MSDR.conf
-│   ├── MTGNN/
-│   │   └── MTGNN.conf
-│   ├── OpenCity/
-│   │   └── OpenCity.conf
-│   ├── PDFormer/
-│   │   └── PDFormer.conf
-│   ├── STGCN/
-│   │   └── STGCN.conf
-│   ├── STSGCN/
-│   │   └── STSGCN.conf
-│   ├── STWA/
-│   │   └── STWA.conf
-│   └── TGCN/
-│       └── TGCN.conf
-├── data/
-│   ├── generate_ca_data.py
-│   └── README.md
-├── lib/
-│   ├── data_process.py
-│   ├── logger.py
-│   ├── metrics.py
-│   ├── Params_predictor.py
-│   ├── Params_pretrain.py
-│   ├── predifineGraph.py
-│   └── TrainInits.py
-├── model/
-│   ├── AGCRN/
-│   │   ├── AGCN.py
-│   │   ├── AGCRN.py
-│   │   ├── AGCRNCell.py
-│   │   └── args.py
-│   ├── ASTGCN/
-│   │   ├── args.py
-│   │   └── ASTGCN.py
-│   ├── GWN/
-│   │   ├── args.py
-│   │   └── GWN.py
-│   ├── MSDR/
-│   │   ├── args.py
-│   │   ├── gmsdr_cell.py
-│   │   └── gmsdr_model.py
-│   ├── MTGNN/
-│   │   ├── args.py
-│   │   └── MTGNN.py
-│   ├── OpenCity/
-│   │   ├── args.py
-│   │   └── OpenCity.py
-│   ├── PDFormer/
-│   │   ├── args.py
-│   │   └── PDFormer.py
-│   ├── ST_WA/
-│   │   ├── args.py
-│   │   ├── attention.py
-│   │   └── ST_WA.py
-│   ├── STGCN/
-│   │   ├── args.py
-│   │   └── stgcn.py
-│   ├── STSGCN/
-│   │   ├── args.py
-│   │   └── STSGCN.py
-│   └── TGCN/
-│       ├── args.py
-│       └── TGCN.py
-│   ├── Model.py
-│   ├── BasicTrainer.py
-│   ├── Run.py
-└── model_weights/
-    ├── OpenCity/
-    └── README.md
+```bash
+cd traffic-forcast-benchmark-pipeline
 ```
 
+### 1.3 Create the Python environment
 
-<span id='Environment'/>
+```bash
+python3.11 -m venv .venv
+```
+```bash
+source .venv/bin/activate
+```
+```bash
+pip install --upgrade pip
+```
 
-### 2.Environment <a href='#all_catelogue'>[Back to Top]</a>
-Please first clone the repo and install the required environment, which can be done by running the following commands:
-```shell
-conda create -n opencity python=3.9.13
+Install the CUDA build of PyTorch that matches your driver first. For CUDA 12.4 drivers:
 
-conda activate opencity
+```bash
+pip install torch --index-url https://download.pytorch.org/whl/cu124
+```
 
-# Torch (other versions are also ok)
-pip install torch==1.9.0+cu111 torchvision==0.10.0+cu111 torchaudio==0.9.0 -f https://download.pytorch.org/whl/torch_stable.html
+Then install the rest:
 
-# Clone our OpenCity or download it
-git clone https://github.com/HKUDS/OpenCity.git
-cd OpenCity-main
-
-# Install required libraries
+```bash
 pip install -r requirements.txt
 ```
 
-<span id='Training OpenCity'/>
+Check that the GPU is visible:
 
-### 3. Training OpenCity <a href='#all_catelogue'>[Back to Top]</a>
-
-<span id='Preparing Pre-trained Data'/>
-
-#### 3.1. Preparing Pre-trained Data <a href='#all_catelogue'>[Back to Top]</a>
-
-* The model's generalization capabilities and predictive performance were extensively evaluated using a diverse set of large-scale, real-world public datasets covering various traffic-related data categories, including **Traffic Flow**, **Taxi Demand**, **Bicycle Trajectories**, **Traffic Speed Statistics**, and **Traffic Index Statistics**, from regions across the United States and China, such as New York City, Chicago, Los Angeles, the Bay Area, Shanghai, Shenzhen, and Chengdu. <br />
-* These data are organized in [OpenCity-dataset](https://huggingface.co/datasets/hkuds/OpenCity-dataset/tree/main). Please download it and put it at ./data. Subsequently, unzip all files and run [generate_ca_data.py](https://github.com/HKUDS/OpenCity/blob/main/data/generate_ca_data.py).
-
-<span id='Pre-training'/>
-
-#### 3.2. Pre-training <a href='#all_catelogue'>[Back to Top]</a>
-
-* To pretrain the OpenCity model with different configurations, you can execute the Run.py code. There are some examples:
-```
-# OpenCity-plus
-python Run.py -mode pretrain -model OpenCity -save_pretrain_path OpenCity-plus2.0.pth -batch_size 4 --embed_dim 512 --skip_dim 512 --enc_depth 6
-
-# OpenCity-base
-python Run.py -mode pretrain -model OpenCity -save_pretrain_path OpenCity-base2.0.pth -batch_size 8 --embed_dim 256 --skip_dim 256 --enc_depth 3
-
-# OpenCity-mini
-python Run.py -mode pretrain -model OpenCity -save_pretrain_path OpenCity-mini2.0.pth -batch_size 16 --embed_dim 128 --skip_dim 128 --enc_depth 3
-
+```bash
+python -c "import torch; print(torch.__version__, torch.cuda.is_available(), torch.cuda.get_device_name(0))"
 ```
 
-* Parameter setting instructions. The parameter settings consist of two parts: the pretrain config and other configs. To avoid any confusion arising from potential overlapping parameter names, we employ a hyphen (-) to specify the parameters of pretrain config and use a double hyphen (--) to specify the parameters of other configs. Please note that if two parameters have the same name, **the settings of the latter can override those of the former.**
+### 1.4 Download the data and weights
 
-<span id='Evaluating'/>
-
-### 4. Evaluating <a href='#all_catelogue'>[Back to Top]</a>
-
-* **Preparing Checkpoints of OpenCity**. You can download our model using the following link: [OpenCity-Plus](https://huggingface.co/hkuds/OpenCity-Plus/tree/main), [OpenCity-Base](https://huggingface.co/hkuds/OpenCity-Base/tree/main), [OpenCity-Mini](https://huggingface.co/hkuds/OpenCity-Mini/tree/main)
-
-* **Running Evaluation of OpenCity**. You can use our release model weights to evaluate, There is an example as below: 
-```
-# Use OpenCity-plus to evaluate, please use only one dataset to test (e.g. dataset_use = ['PEMS07M'] in pretrain.config).
-python Run.py -mode test -model OpenCity -load_pretrain_path OpenCity-plus.pth -batch_size 2 --embed_dim 512 --skip_dim 512 --enc_depth 6
+```bash
+bash download_data.sh
 ```
 
-* **Running Evaluation of other baselines**. You can Replace the model name or use ori mode to train and test. For example: 
+This fetches everything from Hugging Face and skips files that already exist:
+
+| What | Goes to |
+|---|---|
+| PEMS07M dataset (`PEMS07M.npz`, `PEMS07M_rn_adj.npy`) | `data/PEMS07M/` |
+| OpenCity Plus / Base / Mini checkpoints | `model_weights/OpenCity/OpenCity-{plus,base,mini}.pth` |
+| Chronos-2, Chronos-3-base, Chronos-Bolt-base | `model_weights/Chronos/<name>/{config.json, model.safetensors}` |
+
+To download other OpenCity datasets as well:
+
+```bash
+bash download_data.sh PEMS07M METR_LA PEMS_BAY
+```
+
+Datasets and weights are gitignored, so run this on every new machine. Chronos is loaded only from these local folders and never fetched at run time.
+
+### 1.5 Check the setup without running anything
+
+```bash
+LIST=1 bash run_all.sh
+```
+```bash
+DRY_RUN=1 TAGS=new bash run_all.sh
+```
+
+---
+
+## 2. Run the benchmark
+
+Run everything from the repository root with the venv active. `run_all.sh` runs the selected models one after another on one GPU. Then it runs `analysis/compare.py`, which compares every run saved so far.
+
+### 2.1 Choose what to run with tags
+
+| Command | Runs |
+|---|---|
+| `bash run_all.sh` | Default set: STGCN, AGCRN, GWN + OpenCity Plus/Base/Mini zero-shot |
+| `TAGS=new bash run_all.sh` | Only the newly added models: CustomGCN, CustomGNN, Chronos-2, Chronos-3-base, Chronos-Bolt-base |
+| `TAGS=custom bash run_all.sh` | CustomGCN + CustomGNN |
+| `TAGS=chronos bash run_all.sh` | The three Chronos zero-shot runs |
+| `TAGS=stfm bash run_all.sh` | Spatio-temporal foundation models: OpenCity + Chronos-2/3 |
+| `TAGS=baseline bash run_all.sh` | All 10 graph baselines |
+| `TAGS="new,opencity" bash run_all.sh` | Several tags: a run is picked if it has any of them |
+| `MODELS="CustomGNN Chronos2-zeroshot" bash run_all.sh` | Exact run names |
+| `FINETUNE=1 bash run_all.sh` | Default set + OpenCity linear-probe fine-tuning |
+
+Other options can be combined with any of the above:
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `EPOCHS` | `30` | Training epochs; early stopping on validation loss, patience 15 |
+| `GPU` | `0` | Which GPU to use |
+| `BASELINES` | `STGCN AGCRN GWN` | Which baselines are in the default set |
+| `DRY_RUN=1` | off | Print the commands only |
+| `LIST=1` | off | List every run with its tags |
+
+Example: train only the two custom models for 50 epochs on GPU 1:
+
+```bash
+EPOCHS=50 GPU=1 TAGS=custom bash run_all.sh
+```
+
+### 2.2 All runs and their tags
+
+| Run name | Type | Tags |
+|---|---|---|
+| STGCN, TGCN, AGCRN, ASTGCN, STSGCN | Graph convolution baselines (trained) | `baseline gcn` |
+| GWN, MTGNN, MSDR | Graph neural network baselines (trained) | `baseline gnn` |
+| PDFormer, STWA | Spatio-temporal transformer baselines (trained) | `baseline transformer` |
+| OpenCity-{plus,base,mini}-zeroshot | Spatio-temporal foundation model, no training | `default opencity stfm zeroshot` |
+| OpenCity-{plus,base,mini}-finetune | OpenCity with only the output layer trained | `opencity stfm finetune` |
+| **CustomGCN** | New: K-hop GCN on the road graph + gated dilated temporal convolutions | `new custom gcn` |
+| **CustomGNN** | New: graph attention over road-graph neighbours + learned adaptive graph + temporal Transformer + time-of-day / day-of-week embeddings | `new custom gnn` |
+| **Chronos2-zeroshot** | New: Chronos-2; the 228 sensors of a window are forecast jointly, so it attends across sensors | `new stfm tsfm chronos zeroshot` |
+| **Chronos3-base-zeroshot** | New: Chronos-3-base, joint across sensors like Chronos-2 | `new stfm tsfm chronos zeroshot` |
+| **ChronosBolt-base-zeroshot** | New: Chronos-Bolt-base, each sensor on its own | `new tsfm chronos zeroshot` |
+
+Chronos is a time-series foundation model. In this benchmark it counts as a spatio-temporal foundation model only in its joint (multivariate) mode, where it shares information across sensors. It does not use the road graph.
+
+### 2.3 Run one model directly
+
+`run_all.sh` calls `model/Run.py`. You can also call it yourself, from inside `model/`:
+
+```bash
+cd model && python Run.py -mode ori -model CustomGCN --real_value False --epochs 30 -run_name CustomGCN
+```
+```bash
+cd model && python Run.py -mode test -model Chronos --real_value True --chronos_model chronos-2 --chronos_multivariate True -run_name Chronos2-zeroshot
+```
+
+Modes:
+
+- `ori`: train from scratch, then test.
+- `test`: test only. Use it for zero-shot runs.
+- `eval`: OpenCity linear-probe fine-tuning.
+
+Model settings are in `conf/<Model>/<Model>.conf`. Any setting in those files can be overridden on the command line as `--<name> <value>`.
+
+---
+
+## 3. Outputs
+
+| Output | Location |
+|---|---|
+| Full log of each run (ends with `Average Horizon, MAE: …, RMSE: …, MAPE: …`) | `logs/<run>.log` |
+| Best trained weights | `model_weights/<Model>/` |
+| Every test window's prediction and ground truth, `[4493, 288, 228]`, real units | `results/PEMS07M/<run>/predictions.npy`, `targets.npy`, `meta.json` |
+| One row per run: average and per-horizon metrics, plus metrics of the aggregated forecast | `results/PEMS07M/summary.csv` |
+| MAE / RMSE / MAPE for every horizon step 1–288, every run | `results/PEMS07M/per_horizon.csv` |
+
+Rebuild the comparison tables at any time:
+
+```bash
+python analysis/compare.py --dataset PEMS07M
+```
+
+`compare.py` checks that every run has identical test targets, so runs with a different split or window length are rejected rather than mixed in.
+
+### Moving results between machines
+
+`logs/`, `results/` and `model_weights/**/*.pth` are gitignored because they are large. To combine runs made on different machines, copy the run folders into one `results/PEMS07M/` and rerun `compare.py`. If you need only the numbers, `summary.csv` and `per_horizon.csv` are small enough to commit or share.
+
+---
+
+## 4. Add your own model or dataset
+
+### A new model
+
+1. Add `model/<Name>/<Name>.py` with an `nn.Module`. Its `forward(x, select_dataset)` takes `[B, 288, N, 1]` and returns `[B, 288, N, 1]`. Use `model/CustomGCN/` as a template.
+2. Add `model/<Name>/args.py`, which reads `conf/<Name>/<Name>.conf`. If the model uses the road graph, load it with `lib/graph_utils.load_adjacency`.
+3. Register the model in `model/Model.py` and `lib/Params_predictor.py`. One `elif` block in each.
+4. Add a line to the registry in `run_all.sh` (`name|tags|Run.py arguments`), with the tag `new` so `TAGS=new` picks it up.
+
+### A new dataset (e.g. an Indian city)
+
+1. Put `data/<NAME>/<NAME>.npz` (key `data`, shape `[T, N]`) and `data/<NAME>/<NAME>_rn_adj.npy` (`[N, N]`) in place.
+2. Add `<NAME>: N` to `num_nodes_dict` in `model/Run.py`. Add a branch in `lib/data_process.py` with the sampling interval, the weekday of the start date and holidays.
+3. Set `dataset_use = ['<NAME>']` in `conf/general_conf/pretrain.conf`, then run `run_all.sh` as above.
+
+Zeros are treated as missing values by the masked metrics and by Chronos.
+
+---
+
+## 5. Troubleshooting
+
+| Problem | Fix |
+|---|---|
+| `fastdtw` fails to build | `pip install --no-build-isolation fastdtw` (after numpy is installed) |
+| `transformers`: *Could not import module 'PreTrainedModel'* | The system Pillow is too old: `pip install "pillow>=10"` |
+| `Chronos weights not found in model_weights/Chronos/...` | Run `bash download_data.sh` |
+| CUDA out of memory on Chronos | Lower `--chronos_batch_series`. 2048 fits Chronos-2/3 on a 24 GB card; Chronos-Bolt needs 512 |
+| `torch.cuda.is_available()` is `False` | Reinstall torch from the CUDA index URL that matches `nvidia-smi` |
+| The run uses every GPU | `run_all.sh` sets `CUDA_VISIBLE_DEVICES=$GPU`; when calling `Run.py` yourself, set it too |
+| `No run matches TAGS=...` | See the valid names and tags with `LIST=1 bash run_all.sh` |
+
+---
+
+## Repository layout
 
 ```
-# Run STGCN in ori mode
-python Run.py -mode ori -model STGCN -batch_size 64 --real_value False
+run_all.sh              run the benchmark (tags / model selection)
+download_data.sh        datasets + OpenCity + Chronos weights from Hugging Face
+requirements.txt
+model/Run.py            entry point (train / test / fine-tune one model)
+model/Model.py          model registry
+model/BasicTrainer.py   training loop, test loop, saves predictions
+model/<Model>/          one folder per model (code + args.py)
+conf/<Model>/           one config per model;  conf/general_conf/ for data and training settings
+lib/                    data loading, metrics, graph helpers
+analysis/compare.py     builds summary.csv and per_horizon.csv from saved predictions
+reports/, research_notes/   literature survey of traffic forecasting benchmarks
 ```
 
-<!--
-## Contact
-For any questions or feedback, feel free to contact [Zhonghang Li](mailto:bjdwh.zzh@gmail.com).
--->
+---
 
-## Citation
+## Credits
 
-If you find OpenCity useful in your research or applications, please kindly cite:
+The training framework, baselines, PEMS07M data and OpenCity checkpoints come from [OpenCity](https://github.com/HKUDS/OpenCity) (MIT licence, see `LICENSE`). Chronos models are by Amazon ([chronos-forecasting](https://github.com/amazon-science/chronos-forecasting), Apache-2.0).
 
 ```
 @misc{li2024opencity,
-      title={OpenCity: Open Spatio-Temporal Foundation Models for Traffic Prediction}, 
+      title={OpenCity: Open Spatio-Temporal Foundation Models for Traffic Prediction},
       author={Zhonghang Li and Long Xia and Lei Shi and Yong Xu and Dawei Yin and Chao Huang},
       year={2024},
       eprint={2408.10269},
       archivePrefix={arXiv}
 }
 ```
-
-
-<!--
-## Acknowledgements
-You may refer to related work that serves as foundations for our framework and code repository, 
-[Vicuna](https://github.com/lm-sys/FastChat). We also partially draw inspirations from [GraphGPT](https://github.com/HKUDS/GraphGPT). The design of our website and README.md was inspired by [NExT-GPT](https://next-gpt.github.io/), and the design of our system deployment was inspired by [gradio](https://www.gradio.app) and [Baize](https://huggingface.co/spaces/project-baize/chat-with-baize). Thanks for their wonderful works.
--->
