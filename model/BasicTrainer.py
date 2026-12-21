@@ -71,9 +71,13 @@ class Trainer(object):
 
                 # save the best state
                 if best_state == True:
-                    self.logger.info('*********************************Current best model saved!')
                     # self.test(self.model, self.args, self.scaler_dict, self.test_dataloader, self.logger)
                     best_model = copy.deepcopy(self.model.state_dict())
+                    if self.args.save_model:
+                        # benchmark: the best-validation model is the one tested; keep it in model_weights/<Model>/
+                        os.makedirs(os.path.dirname(self.best_path), exist_ok=True)
+                        torch.save(best_model, self.best_path)
+                        self.logger.info('Current best model saved to {}'.format(self.best_path))
         # test
         if self.args.mode != 'pretrain' and self.args.val_ratio > 0:
             self.model.load_state_dict(best_model)
@@ -109,7 +113,9 @@ class Trainer(object):
                 self.logger.info(
                     "step:  " + str(step) + "  train loss is:  " + str(total_loss / step) + "  current_lr is:  " + str(
                         current_lr))
-            if step % self.args.save_step == 0 and self.args.debug:
+            # periodic snapshot only when there is no validation set to pick the best model (pretraining)
+            if step % self.args.save_step == 0 and self.args.debug and self.args.save_model \
+                    and not (self.args.mode != 'pretrain' and self.args.val_ratio > 0):
                 best_model = copy.deepcopy(self.model.state_dict())
                 torch.save(best_model, self.best_path)
                 self.logger.info("Saving current best model to " + self.best_path)

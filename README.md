@@ -102,6 +102,7 @@ Run everything from the repository root with the venv active. `run_all.sh` runs 
 | `bash run_all.sh` | Default set: STGCN, AGCRN, GWN + OpenCity Plus/Base/Mini zero-shot |
 | `TAGS=new bash run_all.sh` | Only the newly added models: CustomGCN, CustomGNN, Chronos-2, Chronos-3-base, Chronos-Bolt-base |
 | `TAGS=custom bash run_all.sh` | CustomGCN + CustomGNN |
+| `TAGS=core bash run_all.sh` | All 10 baselines + CustomGCN + CustomGNN + zero-shot OpenCity Plus + Chronos-3-base (14 runs); no fine-tuning |
 | `TAGS=chronos bash run_all.sh` | The three Chronos zero-shot runs |
 | `TAGS=stfm bash run_all.sh` | Spatio-temporal foundation models: OpenCity + Chronos-2/3 |
 | `TAGS=baseline bash run_all.sh` | All 10 graph baselines |
@@ -113,11 +114,12 @@ Other options can be combined with any of the above:
 
 | Variable | Default | Meaning |
 |---|---|---|
-| `DATASET` | `PEMS07M` | Dataset folder under `data/` (see [Datasets](#datasets)) |
+| `DATASET` | `PEMS07M` | Dataset folder(s) under `data/`, space- or comma-separated (see [Datasets](#datasets)) |
 | `EPOCHS` | `30` | Training epochs; early stopping on validation loss, patience 15 |
-| `BATCH_SIZE` | `64` | Windows per batch (from `conf/general_conf/global_baselines.conf`); lower it for big graphs |
+| `BATCH_SIZE` | `64` | Windows per batch: one number, or per dataset as `PEMS07M:64 ECity_speed:32`; lower it for big graphs |
 | `GPU` | `0` | Which GPU to use |
 | `BASELINES` | `STGCN AGCRN GWN` | Which baselines are in the default set |
+| `SAVE_WEIGHTS=1` | off | Keep each trained run's best-validation model in `model_weights/<Model>/<DATASET>_<run>.pth` |
 | `DRY_RUN=1` | off | Print the commands only |
 | `LIST=1` | off | List every run with its tags |
 
@@ -133,6 +135,14 @@ The same runs on the ECity speed data, with smaller batches for its 602-sensor g
 DATASET=ECity_speed BATCH_SIZE=32 TAGS=custom bash run_all.sh
 ```
 
+Both datasets in one call, one after the other, each with its own batch size and its own results:
+
+```bash
+DATASET="PEMS07M ECity_speed" BATCH_SIZE="PEMS07M:64 ECity_speed:32" TAGS=custom bash run_all.sh
+```
+
+`BATCH_SIZE` takes a single number for every dataset (`BATCH_SIZE=32`) or `NAME:size` pairs. A dataset without a pair uses the plain number if one is given, otherwise the config default (64).
+
 ### Datasets
 
 | `DATASET` | Sensors | Data | Length | Test windows | Disk per run |
@@ -146,15 +156,16 @@ ECity is not downloaded by `download_data.sh`. Copy `ECity_speed.npz` and `ECity
 
 | Run name | Type | Tags |
 |---|---|---|
-| STGCN, TGCN, AGCRN, ASTGCN, STSGCN | Graph convolution baselines (trained) | `baseline gcn` |
-| GWN, MTGNN, MSDR | Graph neural network baselines (trained) | `baseline gnn` |
-| PDFormer, STWA | Spatio-temporal transformer baselines (trained) | `baseline transformer` |
-| OpenCity-{plus,base,mini}-zeroshot | Spatio-temporal foundation model, no training | `default opencity stfm zeroshot` |
+| STGCN, TGCN, AGCRN, ASTGCN, STSGCN | Graph convolution baselines (trained) | `core baseline gcn` |
+| GWN, MTGNN, MSDR | Graph neural network baselines (trained) | `core baseline gnn` |
+| PDFormer, STWA | Spatio-temporal transformer baselines (trained) | `core baseline transformer` |
+| OpenCity-plus-zeroshot | Spatio-temporal foundation model, no training | `default core opencity stfm zeroshot` |
+| OpenCity-{base,mini}-zeroshot | Spatio-temporal foundation model, no training | `default opencity stfm zeroshot` |
 | OpenCity-{plus,base,mini}-finetune | OpenCity with only the output layer trained | `opencity stfm finetune` |
-| **CustomGCN** | New: K-hop GCN on the road graph + gated dilated temporal convolutions | `new custom gcn` |
-| **CustomGNN** | New: graph attention over road-graph neighbours + learned adaptive graph + temporal Transformer + time-of-day / day-of-week embeddings | `new custom gnn` |
+| **CustomGCN** | New: K-hop GCN on the road graph + gated dilated temporal convolutions | `new core custom gcn` |
+| **CustomGNN** | New: graph attention over road-graph neighbours + learned adaptive graph + temporal Transformer + time-of-day / day-of-week embeddings | `new core custom gnn` |
 | **Chronos2-zeroshot** | New: Chronos-2; the 228 sensors of a window are forecast jointly, so it attends across sensors | `new stfm tsfm chronos zeroshot` |
-| **Chronos3-base-zeroshot** | New: Chronos-3-base, joint across sensors like Chronos-2 | `new stfm tsfm chronos zeroshot` |
+| **Chronos3-base-zeroshot** | New: Chronos-3-base, joint across sensors like Chronos-2 | `new core stfm tsfm chronos zeroshot` |
 | **ChronosBolt-base-zeroshot** | New: Chronos-Bolt-base, each sensor on its own | `new tsfm chronos zeroshot` |
 
 Chronos is a time-series foundation model. In this benchmark it counts as a spatio-temporal foundation model only in its joint (multivariate) mode, where it shares information across sensors. It does not use the road graph.
@@ -185,7 +196,7 @@ Model settings are in `conf/<Model>/<Model>.conf`. Any setting in those files ca
 | Output | Location |
 |---|---|
 | Full log of each run (ends with `Average Horizon, MAE: …, RMSE: …, MAPE: …`) | `logs/<DATASET>/<run>.log` |
-| Best trained weights | `model_weights/<Model>/<DATASET>_<run>.pth` |
+| Trained weights | Not saved by default, to save disk. With `SAVE_WEIGHTS=1`: the best-validation model in `model_weights/<Model>/<DATASET>_<run>.pth` |
 | Every test window's prediction, `[4493, 288, 228]`, real units, float16 (about 0.6 GB) | `results/PEMS07M/<run>/predictions.npy`, `meta.json` |
 | Ground truth for those windows, float32, saved once and shared by every run with the same split (about 1.2 GB) | `results/PEMS07M/test_targets/his288_pred288_val0.1_test0.4.npy` |
 | One row per run: average and per-horizon metrics, plus metrics of the aggregated forecast | `results/PEMS07M/summary.csv` |
