@@ -8,7 +8,8 @@
 # Datasets: https://huggingface.co/datasets/hkuds/OpenCity-dataset
 #   PEMS07M PEMS04 PEMS08 METR_LA PEMS_BAY CD_DIDI SZ_DIDI NYC_TAXI CHI_TAXI NYC_BIKE-3
 #   TrafficCD TrafficHZ TrafficJN TrafficNJ TrafficSH TrafficTJ TrafficZZ
-# Result: data/<NAME>/...  and  model_weights/OpenCity/OpenCity-{plus,base,mini}.pth
+# Result: data/<NAME>/...,  model_weights/OpenCity/OpenCity-{plus,base,mini}.pth
+#         and model_weights/Chronos/{chronos-2,chronos-3-base,chronos-bolt-base}/{config.json,model.safetensors}
 # Files that already exist are skipped.
 
 set -euo pipefail
@@ -39,5 +40,14 @@ for M in Plus Base Mini; do
     fetch "$HF/hkuds/OpenCity-$M/resolve/main/$FILE" "model_weights/OpenCity/$FILE"
 done
 
+echo "=== Chronos checkpoints -> model_weights/Chronos/"
+for M in chronos-2 chronos-3-base chronos-bolt-base; do
+    mkdir -p "model_weights/Chronos/$M"
+    for F in config.json model.safetensors; do
+        if [ -f "model_weights/Chronos/$M/$F" ]; then echo "  $M/$F exists, skipping"; continue; fi
+        fetch "$HF/amazon/$M/resolve/main/$F" "model_weights/Chronos/$M/$F"
+    done
+done
+
 echo "=== Done"
-ls -la data/*/ model_weights/OpenCity/
+ls -la data/*/ model_weights/OpenCity/ model_weights/Chronos/*/

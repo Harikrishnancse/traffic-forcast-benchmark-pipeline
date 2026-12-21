@@ -16,7 +16,7 @@
 #
 # Tags: default, baseline, gcn, gnn, transformer, opencity, stfm, tsfm, chronos, zeroshot, finetune, new, custom
 # Needs: data/PEMS07M/ and model_weights/OpenCity/OpenCity-{plus,base,mini}.pth  ->  bash download_data.sh
-#        Chronos runs: pip install "chronos-forecasting>=3.0"  (weights download from Hugging Face on first run)
+#        Chronos runs: pip install "chronos-forecasting>=3.0", weights in model_weights/Chronos/<name>/ (download_data.sh)
 # Logs:  logs/<run>.log  (each ends with "Average Horizon, MAE: ..., RMSE: ..., MAPE: ...")
 # Predictions: results/PEMS07M/<run>/predictions.npy (every test window), then analysis/compare.py
 #              writes results/PEMS07M/summary.csv and per_horizon.csv (all runs saved so far)
@@ -56,9 +56,9 @@ OpenCity-base-finetune|opencity stfm finetune|-mode eval -model OpenCity -load_p
 OpenCity-mini-finetune|opencity stfm finetune|-mode eval -model OpenCity -load_pretrain_path OpenCity-mini.pth -save_pretrain_path OpenCity-mini-ft.pth $MINI --epochs $EPOCHS
 CustomGCN|new custom gcn|-mode ori -model CustomGCN -save_pretrain_path CustomGCN.pth $TRAIN
 CustomGNN|new custom gnn|-mode ori -model CustomGNN -save_pretrain_path CustomGNN.pth $TRAIN
-Chronos2-zeroshot|new stfm tsfm chronos zeroshot|-mode test -model Chronos --real_value True --chronos_model amazon/chronos-2 --chronos_multivariate True
-Chronos3-base-zeroshot|new stfm tsfm chronos zeroshot|-mode test -model Chronos --real_value True --chronos_model amazon/chronos-3-base --chronos_multivariate True
-ChronosBolt-base-zeroshot|new tsfm chronos zeroshot|-mode test -model Chronos --real_value True --chronos_model amazon/chronos-bolt-base --chronos_multivariate False
+Chronos2-zeroshot|new stfm tsfm chronos zeroshot|-mode test -model Chronos --real_value True --chronos_model chronos-2 --chronos_multivariate True
+Chronos3-base-zeroshot|new stfm tsfm chronos zeroshot|-mode test -model Chronos --real_value True --chronos_model chronos-3-base --chronos_multivariate True
+ChronosBolt-base-zeroshot|new tsfm chronos zeroshot|-mode test -model Chronos --real_value True --chronos_model chronos-bolt-base --chronos_multivariate False --chronos_batch_series 512
 "
 
 has_word() {   # has_word "<words>" <word>

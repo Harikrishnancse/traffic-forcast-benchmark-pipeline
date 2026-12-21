@@ -1,14 +1,17 @@
-# Python 3.10 / 3.11. OpenCity's code uses np.mat (removed in NumPy 2), so NumPy must stay < 2,
-# and pandas / scipy / tslearn are pinned to versions that still support NumPy 1.x.
+# Python 3.10 / 3.11. NumPy 2 (chronos-forecasting 3 needs numpy>=2 and pandas>=2.2.2).
+# Tested together: numpy 2.2.6, pandas 2.2.3, scipy 1.14.1, tslearn 0.6.4, torch 2.14, chronos-forecasting 3.0.0.
 #
 # GPU machine: install the CUDA build of torch first if the default one does not match your driver, e.g.
 #   pip install torch --index-url https://download.pytorch.org/whl/cu124
 # then:  pip install -r requirements.txt
 # If fastdtw fails to build:  pip install --no-build-isolation fastdtw   (needs numpy installed first)
-torch>=2.0
-numpy>=1.21,<2
-pandas>=1.5,<2.3
-scipy>=1.9,<1.15
-tslearn>=0.6,<0.7
+# If transformers fails with "Could not import module 'PreTrainedModel'": the system Pillow is too old (pillow>=10 below).
+torch>=2.7
+numpy>=2.0,<3
+pandas>=2.2.2,<3
+scipy>=1.13,<1.16
+tslearn>=0.6.4,<0.7
 fastdtw
 tqdm
+pillow>=10
+chronos-forecasting>=3.0

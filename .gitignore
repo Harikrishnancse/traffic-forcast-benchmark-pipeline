@@ -8,6 +8,7 @@ data/*/
 
 # Model checkpoints (download from https://huggingface.co/hkuds/OpenCity-Plus, -Base, -Mini)
 model_weights/**/*.pth
+model_weights/Chronos/*/
 
 # OS
 .DS_Store

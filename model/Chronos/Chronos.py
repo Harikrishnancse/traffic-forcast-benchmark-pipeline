@@ -1,19 +1,36 @@
 """Zero-shot wrapper for Amazon's Chronos foundation models (pip install "chronos-forecasting>=3.0").
 
-  amazon/chronos-2, amazon/chronos-3-{tiny,mini,small,base,large}   multivariate: the N sensors of a test window
-                                                                     are forecast jointly as one task, so the model
-                                                                     attends across sensors (spatio-temporal use)
-  amazon/chronos-bolt-{tiny,mini,small,base}                         univariate: every sensor on its own
+  chronos-2, chronos-3-{tiny,mini,small,base,large}   multivariate: the N sensors of a test window
+                                                       are forecast jointly as one task, so the model
+                                                       attends across sensors (spatio-temporal use)
+  chronos-bolt-{tiny,mini,small,base}                  univariate: every sensor on its own
+
+Weights are read only from local files: --chronos_model is a folder name under model_weights/Chronos/
+(config.json + model.safetensors, see download_data.sh) or a path to such a folder. Nothing is fetched over
+the network; a missing folder is an error.
 
 Run with --real_value True: the model reads raw values (speed in mph) and returns raw values.
 Zeros are treated as missing (NaN) in the context, the same convention as the masked metrics.
 Each test window is forecast on its own (cross_learning=False), so overlapping windows cannot leak future values.
-No weights are trained: there is nothing to save or load in model_weights/.
+No weights are trained: nothing is saved.
 """
+import os
 import warnings
 
 import torch
 import torch.nn as nn
+
+WEIGHTS_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))),
+                           'model_weights', 'Chronos')
+
+
+def local_weights(name):
+    """Folder holding the checkpoint: an existing path, or model_weights/Chronos/<name>."""
+    path = name if os.path.isdir(name) else os.path.join(WEIGHTS_DIR, os.path.basename(name.rstrip('/')))
+    if not os.path.isfile(os.path.join(path, 'config.json')):
+        raise FileNotFoundError(f'Chronos weights not found in {path} (needs config.json + model.safetensors). '
+                                f'Run: bash download_data.sh')
+    return path
 
 
 class Chronos(nn.Module):
@@ -30,7 +47,9 @@ class Chronos(nn.Module):
         self.batch_series = a.chronos_batch_series
         self.zero_as_missing = a.zero_as_missing
         dtype = torch.bfloat16 if (str(device).startswith('cuda') and a.chronos_bf16) else torch.float32
-        pipe = BaseChronosPipeline.from_pretrained(self.model_id, device_map=str(device), dtype=dtype)
+        path = local_weights(self.model_id)
+        print(f'Chronos: loading {path}')
+        pipe = BaseChronosPipeline.from_pretrained(path, device_map=str(device), dtype=dtype, local_files_only=True)
         self.is_bolt = type(pipe).__name__ == 'ChronosBoltPipeline'
         if self.is_bolt and self.multivariate:
             warnings.warn(f'{self.model_id} is univariate only; forecasting each sensor separately')
