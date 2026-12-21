@@ -26,6 +26,8 @@ def parse_args(device):
     dataset_use_str = config.get('data', 'dataset_use')
     dataset_use = eval(dataset_use_str)
     args.add_argument('-dataset_use', default=dataset_use, type=list)
+    # benchmark: choose the dataset(s) on the command line, e.g. -dataset ECity_speed (comma-separated for several)
+    args.add_argument('-dataset', default='', type=str)
     args.add_argument('-val_ratio', default=config['data']['val_ratio'], type=float)
     args.add_argument('-test_ratio', default=config['data']['test_ratio'], type=float)
     args.add_argument('-his', default=config['data']['his'], type=int)
@@ -66,4 +68,6 @@ def parse_args(device):
     args.add_argument('-log_step', default=config['log']['log_step'], type=int)
     args.add_argument('-save_step', default=config['log']['save_step'], type=int)
     args, _ = args.parse_known_args()
+    if args.dataset:
+        args.dataset_use = [d.strip() for d in args.dataset.split(',') if d.strip()]
     return args

@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Run the PEMS07M benchmark on one GPU (288 -> 288, OpenCity's default in conf/general_conf/pretrain.conf).
+# Run the benchmark on one GPU (288 -> 288, OpenCity's default in conf/general_conf/pretrain.conf).
+# Dataset: PEMS07M by default; DATASET=<NAME> uses data/<NAME>/<NAME>.npz + <NAME>_rn_adj.npy instead.
 #
 # Every run has tags; pick runs by tag or by name (from the repo root, with the venv active):
 #   bash run_all.sh                          # default: STGCN AGCRN GWN + OpenCity zero-shot (as before)
@@ -13,16 +14,21 @@
 #   FINETUNE=1 bash run_all.sh               # default set + OpenCity linear-probe fine-tuning
 #   BASELINES="STGCN MTGNN" bash run_all.sh  # change which baselines are in the default set
 #   EPOCHS=30 GPU=0 bash run_all.sh          # defaults shown
+#   DATASET=ECity_speed TAGS=custom bash run_all.sh            # another dataset (default PEMS07M)
+#   DATASET=ECity_speed BATCH_SIZE=32 TAGS=custom bash run_all.sh   # smaller batches for a bigger graph
 #
 # Tags: default, baseline, gcn, gnn, transformer, opencity, stfm, tsfm, chronos, zeroshot, finetune, new, custom
-# Needs: data/PEMS07M/ and model_weights/OpenCity/OpenCity-{plus,base,mini}.pth  ->  bash download_data.sh
+# Needs: data/<DATASET>/ and model_weights/OpenCity/OpenCity-{plus,base,mini}.pth  ->  bash download_data.sh
 #        Chronos runs: pip install "chronos-forecasting>=3.0", weights in model_weights/Chronos/<name>/ (download_data.sh)
-# Logs:  logs/<run>.log  (each ends with "Average Horizon, MAE: ..., RMSE: ..., MAPE: ...")
-# Predictions: results/PEMS07M/<run>/predictions.npy (every test window), then analysis/compare.py
-#              writes results/PEMS07M/summary.csv and per_horizon.csv (all runs saved so far)
+# Logs:  logs/<DATASET>/<run>.log  (each ends with "Average Horizon, MAE: ..., RMSE: ..., MAPE: ...")
+# Weights: model_weights/<Model>/<DATASET>_<run>.pth (trained runs)
+# Predictions: results/<DATASET>/<run>/predictions.npy (every test window), then analysis/compare.py
+#              writes results/<DATASET>/summary.csv and per_horizon.csv (all runs saved so far)
 
 set -u
+DATASET="${DATASET:-PEMS07M}"
 EPOCHS="${EPOCHS:-30}"
+BATCH_SIZE="${BATCH_SIZE:-}"   # empty: conf/general_conf/global_baselines.conf (64)
 GPU="${GPU:-0}"
 FINETUNE="${FINETUNE:-0}"
 BASELINES="${BASELINES:-STGCN AGCRN GWN}" # all available: STGCN TGCN AGCRN GWN MTGNN ASTGCN STSGCN MSDR PDFormer STWA
@@ -51,11 +57,11 @@ STWA|baseline transformer|-mode ori -model STWA $TRAIN
 OpenCity-plus-zeroshot|default opencity stfm zeroshot|-mode test -model OpenCity -load_pretrain_path OpenCity-plus.pth $PLUS
 OpenCity-base-zeroshot|default opencity stfm zeroshot|-mode test -model OpenCity -load_pretrain_path OpenCity-base.pth $BASE
 OpenCity-mini-zeroshot|default opencity stfm zeroshot|-mode test -model OpenCity -load_pretrain_path OpenCity-mini.pth $MINI
-OpenCity-plus-finetune|opencity stfm finetune|-mode eval -model OpenCity -load_pretrain_path OpenCity-plus.pth -save_pretrain_path OpenCity-plus-ft.pth $PLUS --epochs $EPOCHS
-OpenCity-base-finetune|opencity stfm finetune|-mode eval -model OpenCity -load_pretrain_path OpenCity-base.pth -save_pretrain_path OpenCity-base-ft.pth $BASE --epochs $EPOCHS
-OpenCity-mini-finetune|opencity stfm finetune|-mode eval -model OpenCity -load_pretrain_path OpenCity-mini.pth -save_pretrain_path OpenCity-mini-ft.pth $MINI --epochs $EPOCHS
-CustomGCN|new custom gcn|-mode ori -model CustomGCN -save_pretrain_path CustomGCN.pth $TRAIN
-CustomGNN|new custom gnn|-mode ori -model CustomGNN -save_pretrain_path CustomGNN.pth $TRAIN
+OpenCity-plus-finetune|opencity stfm finetune|-mode eval -model OpenCity -load_pretrain_path OpenCity-plus.pth $PLUS --epochs $EPOCHS
+OpenCity-base-finetune|opencity stfm finetune|-mode eval -model OpenCity -load_pretrain_path OpenCity-base.pth $BASE --epochs $EPOCHS
+OpenCity-mini-finetune|opencity stfm finetune|-mode eval -model OpenCity -load_pretrain_path OpenCity-mini.pth $MINI --epochs $EPOCHS
+CustomGCN|new custom gcn|-mode ori -model CustomGCN $TRAIN
+CustomGNN|new custom gnn|-mode ori -model CustomGNN $TRAIN
 Chronos2-zeroshot|new stfm tsfm chronos zeroshot|-mode test -model Chronos --real_value True --chronos_model chronos-2 --chronos_multivariate True
 Chronos3-base-zeroshot|new stfm tsfm chronos zeroshot|-mode test -model Chronos --real_value True --chronos_model chronos-3-base --chronos_multivariate True
 ChronosBolt-base-zeroshot|new tsfm chronos zeroshot|-mode test -model Chronos --real_value True --chronos_model chronos-bolt-base --chronos_multivariate False --chronos_batch_series 512
@@ -88,8 +94,15 @@ if [ "$LIST" = "1" ]; then
     exit 0
 fi
 
-mkdir -p logs
-LOGS="$(pwd)/logs"
+if [ ! -f "data/$DATASET/$DATASET.npz" ] || [ ! -f "data/$DATASET/${DATASET}_rn_adj.npy" ]; then
+    echo "Missing data/$DATASET/$DATASET.npz or data/$DATASET/${DATASET}_rn_adj.npy"
+    [ "$DRY_RUN" = "1" ] || exit 1
+fi
+mkdir -p "logs/$DATASET"
+LOGS="$(pwd)/logs/$DATASET"
+EXTRA="-dataset $DATASET"
+[ -n "$BATCH_SIZE" ] && EXTRA="$EXTRA --batch_size $BATCH_SIZE"
+echo "Dataset: $DATASET"
 cd model
 export CUDA_VISIBLE_DEVICES="$GPU"   # one GPU; otherwise the code uses DataParallel over all GPUs
 
@@ -100,11 +113,12 @@ while IFS='|' read -r name tags rest <&3; do
     ran=$((ran + 1))
     echo "=== $name  [$tags]  ($(date '+%F %T'))"
     if [ "$DRY_RUN" = "1" ]; then
-        echo "python Run.py $rest -run_name $name"
+        echo "python Run.py $rest $EXTRA -save_pretrain_path ${DATASET}_$name.pth -run_name $name"
         continue
     fi
     # shellcheck disable=SC2086
-    python Run.py $rest -run_name "$name" 2>&1 | tee "$LOGS/$name.log"
+    # -save_pretrain_path last so it wins: one weights file per dataset and run
+    python Run.py $rest $EXTRA -save_pretrain_path "${DATASET}_$name.pth" -run_name "$name" 2>&1 | tee "$LOGS/$name.log"
 done 3<<EOF
 $REGISTRY
 EOF
@@ -117,5 +131,5 @@ fi
 # Compare all saved runs from their predictions
 if [ "$DRY_RUN" != "1" ]; then
     cd ..
-    python analysis/compare.py --dataset PEMS07M
+    python analysis/compare.py --dataset "$DATASET"
 fi

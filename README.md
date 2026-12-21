@@ -113,7 +113,9 @@ Other options can be combined with any of the above:
 
 | Variable | Default | Meaning |
 |---|---|---|
+| `DATASET` | `PEMS07M` | Dataset folder under `data/` (see [Datasets](#datasets)) |
 | `EPOCHS` | `30` | Training epochs; early stopping on validation loss, patience 15 |
+| `BATCH_SIZE` | `64` | Windows per batch (from `conf/general_conf/global_baselines.conf`); lower it for big graphs |
 | `GPU` | `0` | Which GPU to use |
 | `BASELINES` | `STGCN AGCRN GWN` | Which baselines are in the default set |
 | `DRY_RUN=1` | off | Print the commands only |
@@ -124,6 +126,21 @@ Example: train only the two custom models for 50 epochs on GPU 1:
 ```bash
 EPOCHS=50 GPU=1 TAGS=custom bash run_all.sh
 ```
+
+The same runs on the ECity speed data, with smaller batches for its 602-sensor graph:
+
+```bash
+DATASET=ECity_speed BATCH_SIZE=32 TAGS=custom bash run_all.sh
+```
+
+### Datasets
+
+| `DATASET` | Sensors | Data | Length | Test windows | Disk per run |
+|---|---|---|---|---|---|
+| `PEMS07M` (default) | 228 | Speed (mph), 5 min, weekdays only | 44 days | 4,493 | 0.6 GB + 1.2 GB targets once |
+| `ECity_speed` | 602 | Speed, 5 min, every day | 60 days (17,280 steps) | 6,337 | 2.2 GB + 4.4 GB targets once |
+
+ECity is not downloaded by `download_data.sh`. Copy `ECity_speed.npz` and `ECity_speed_rn_adj.npy` into `data/ECity_speed/` yourself. Its first day's weekday is not documented: Monday is assumed (`week_start = 1` in `lib/data_process.py`). This affects only the day-of-week feature used by CustomGNN and OpenCity. CustomGNN's graph attention grows with the square of the number of sensors: with 602 sensors, use `BATCH_SIZE=16` or `32` if it runs out of memory.
 
 ### 2.2 All runs and their tags
 
@@ -167,8 +184,8 @@ Model settings are in `conf/<Model>/<Model>.conf`. Any setting in those files ca
 
 | Output | Location |
 |---|---|
-| Full log of each run (ends with `Average Horizon, MAE: …, RMSE: …, MAPE: …`) | `logs/<run>.log` |
-| Best trained weights | `model_weights/<Model>/` |
+| Full log of each run (ends with `Average Horizon, MAE: …, RMSE: …, MAPE: …`) | `logs/<DATASET>/<run>.log` |
+| Best trained weights | `model_weights/<Model>/<DATASET>_<run>.pth` |
 | Every test window's prediction, `[4493, 288, 228]`, real units, float16 (about 0.6 GB) | `results/PEMS07M/<run>/predictions.npy`, `meta.json` |
 | Ground truth for those windows, float32, saved once and shared by every run with the same split (about 1.2 GB) | `results/PEMS07M/test_targets/his288_pred288_val0.1_test0.4.npy` |
 | One row per run: average and per-horizon metrics, plus metrics of the aggregated forecast | `results/PEMS07M/summary.csv` |
@@ -200,8 +217,8 @@ python analysis/compare.py --dataset PEMS07M
 ### A new dataset (e.g. an Indian city)
 
 1. Put `data/<NAME>/<NAME>.npz` (key `data`, shape `[T, N]`) and `data/<NAME>/<NAME>_rn_adj.npy` (`[N, N]`) in place.
-2. Add `<NAME>: N` to `num_nodes_dict` in `model/Run.py`. Add a branch in `lib/data_process.py` with the sampling interval, the weekday of the start date and holidays.
-3. Set `dataset_use = ['<NAME>']` in `conf/general_conf/pretrain.conf`, then run `run_all.sh` as above.
+2. Add a branch in `load_st_dataset` in `lib/data_process.py` with the sampling interval, the weekday of the start date and holidays. Copy the `ECity` branch. **This is required:** without it, the default branch keeps only a March–April slice of the data. The number of sensors is read from the `.npz` automatically.
+3. Run it: `DATASET=<NAME> TAGS=custom bash run_all.sh`. Results go to `results/<NAME>/`.
 
 Zeros are treated as missing values by the masked metrics and by Chronos.
 

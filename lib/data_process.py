@@ -217,6 +217,21 @@ def load_st_dataset(dataset, args):
         day_data, week_data, holiday_data = time_add(data, week_start, interval=interval, weekday_only=False,
                                                      holiday_list=holiday_list, day_start=36*30)
 
+    # =========== ECity (speed / vehicle / congestion) =========== #
+    # 17280 steps x 602 sensors = 60 days at 5 min, every day of the week.
+    # The source does not say which weekday the first day is: Monday (1) is assumed; change week_start if known.
+    elif dataset.startswith('ECity'):
+        data_path = os.path.join(f'../data/{dataset}/{dataset}.npz')
+        data = np.load(data_path)['data'].astype(np.float32)
+        data[np.isnan(data)] = 0
+        week_start = 1
+        interval = 5
+        week_day = 7
+        holiday_list = None
+        args.interval = interval
+        args.week_day = week_day
+        day_data, week_data, holiday_data = time_add(data, week_start, interval=interval, weekday_only=False, holiday_list=holiday_list)
+
     # =========== Traffic flow (LargeST) =========== #
     # 1 / 1 / 2020 - 12 / 31 / 2020
     elif dataset.startswith("CAD") and "-" in dataset:

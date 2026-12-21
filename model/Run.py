@@ -25,7 +25,16 @@ num_nodes_dict = {'PEMS04': 307, 'PEMS08': 170, 'PEMS07': 883, 'CD_DIDI': 524, '
                   'TrafficZZ': 676, 'TrafficCD': 728, 'TrafficHZ': 672, 'TrafficJN': 576, 'TrafficSH': 896,
                   }
 
+# ECity (602 sensors; speed / vehicle counts / congestion)
+num_nodes_dict.update({'ECity_vehicle': 602, 'ECity_speed': 602, 'ECity_congestion': 602,
+                       'ECity_vehicle_identity': 602, 'ECity_speed_identity': 602, 'ECity_congestion_identity': 602})
+
 args = parse_args(device)
+# a dataset that is not listed above: read its number of sensors from data/<NAME>/<NAME>.npz
+for _ds in args.dataset_use:
+    if _ds not in num_nodes_dict:
+        import numpy as np
+        num_nodes_dict[_ds] = np.load(os.path.join(file_dir, 'data', _ds, _ds + '.npz'))['data'].shape[1]
 args.num_nodes_dict = num_nodes_dict
 args_predictor = get_predictor_params(args)
 attr_list = []
