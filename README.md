@@ -17,7 +17,7 @@ The code base is [OpenCity](https://github.com/HKUDS/OpenCity), extended with ru
 
 - Linux with an NVIDIA GPU and a working driver (check with `nvidia-smi`). A CPU or a Mac also runs everything, but slowly.
 - Python 3.10 or 3.11, `git`, `curl` and `unzip`.
-- A few GB of disk for data and weights (PEMS07M is 22 MB, the OpenCity checkpoints 130 MB, and the three Chronos checkpoints are the bulk). Each run adds about 2.4 GB of saved predictions in `results/`.
+- A few GB of disk for data and weights (PEMS07M is 22 MB, the OpenCity checkpoints 130 MB, and the three Chronos checkpoints are the bulk). Each run adds about 0.6 GB of saved predictions (float16) in `results/`, plus 1.2 GB once for the shared test targets.
 
 ### 1.2 Clone the repository
 
@@ -169,7 +169,8 @@ Model settings are in `conf/<Model>/<Model>.conf`. Any setting in those files ca
 |---|---|
 | Full log of each run (ends with `Average Horizon, MAE: …, RMSE: …, MAPE: …`) | `logs/<run>.log` |
 | Best trained weights | `model_weights/<Model>/` |
-| Every test window's prediction and ground truth, `[4493, 288, 228]`, real units | `results/PEMS07M/<run>/predictions.npy`, `targets.npy`, `meta.json` |
+| Every test window's prediction, `[4493, 288, 228]`, real units, float16 (about 0.6 GB) | `results/PEMS07M/<run>/predictions.npy`, `meta.json` |
+| Ground truth for those windows, float32, saved once and shared by every run with the same split (about 1.2 GB) | `results/PEMS07M/test_targets/his288_pred288_val0.1_test0.4.npy` |
 | One row per run: average and per-horizon metrics, plus metrics of the aggregated forecast | `results/PEMS07M/summary.csv` |
 | MAE / RMSE / MAPE for every horizon step 1–288, every run | `results/PEMS07M/per_horizon.csv` |
 

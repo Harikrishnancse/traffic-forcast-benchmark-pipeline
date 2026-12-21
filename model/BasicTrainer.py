@@ -184,9 +184,12 @@ class Trainer(object):
 
 
 def save_predictions(args, preds, trues, metrics, logger):
-    """Benchmark: save every test window's prediction and ground truth (real units).
+    """Benchmark: save every test window's prediction (real units, float16) and, once per split, the ground truth.
 
-    results/<dataset>/<run_name>/predictions.npy, targets.npy : [num_windows, pred_len, num_nodes]
+    results/<dataset>/<run_name>/predictions.npy           : [num_windows, pred_len, num_nodes] float16
+    results/<dataset>/test_targets/his<h>_pred<p>_val<v>_test<t>.npy : the same shape, float32, shared by every run
+        with that split (meta.json "targets_file" points to it). If a run's targets differ from the shared file,
+        they are saved as <run_name>/targets.npy instead.
     Window i is the i-th test window in time order (its targets start i steps after the first target).
     """
     import json
@@ -199,14 +202,34 @@ def save_predictions(args, preds, trues, metrics, logger):
     repo_dir = os.path.dirname(os.path.dirname(os.path.abspath(args.log_dir)))   # log_dir = <repo>/model_weights/<model>
     out_dir = os.path.join(repo_dir, 'results', args.dataset_use[0], run_name)
     os.makedirs(out_dir, exist_ok=True)
-    np.save(os.path.join(out_dir, 'predictions.npy'), np.concatenate(preds).astype(np.float32))
-    np.save(os.path.join(out_dir, 'targets.npy'), np.concatenate(trues).astype(np.float32))
+    np.save(os.path.join(out_dir, 'predictions.npy'), np.concatenate(preds).astype(np.float16))
+    targets_file = save_targets_once(np.concatenate(trues).astype(np.float32), args, out_dir, logger)
     meta = {'run_name': run_name, 'model': args.model, 'mode': args.mode, 'dataset': args.dataset_use[0],
             'his': args.his, 'pred': args.pred, 'val_ratio': args.val_ratio, 'test_ratio': args.test_ratio,
             'epochs': args.epochs, 'batch_size': args.batch_size, 'seed': args.seed,
             'load_pretrain_path': args.load_pretrain_path if args.mode != 'ori' else None,
             'mae_thresh': args.mae_thresh, 'mape_thresh': args.mape_thresh,
+            'targets_file': targets_file, 'predictions_dtype': 'float16',
             'average_horizon_metrics': metrics, 'saved_at': time.strftime('%Y-%m-%d %H:%M:%S')}
     with open(os.path.join(out_dir, 'meta.json'), 'w') as f:
         json.dump(meta, f, indent=2)
     logger.info('Saved test predictions to {}'.format(out_dir))
+
+
+def save_targets_once(targets, args, out_dir, logger):
+    """Write the test targets once per dataset + split; return the path relative to results/<dataset>/."""
+    res_dir = os.path.dirname(out_dir)
+    key = 'his{}_pred{}_val{}_test{}'.format(args.his, args.pred, args.val_ratio, args.test_ratio)
+    shared = os.path.join(res_dir, 'test_targets', key + '.npy')
+    os.makedirs(os.path.dirname(shared), exist_ok=True)
+    if not os.path.isfile(shared):
+        np.save(shared, targets)
+        logger.info('Saved shared test targets to {}'.format(shared))
+        return os.path.relpath(shared, res_dir)
+    ref = np.load(shared, mmap_mode='r')
+    if ref.shape == targets.shape and np.allclose(ref[::97], targets[::97], atol=1e-3):
+        return os.path.relpath(shared, res_dir)
+    logger.warning('Test targets differ from {}; saving them with this run instead'.format(shared))
+    own = os.path.join(out_dir, 'targets.npy')
+    np.save(own, targets)
+    return os.path.relpath(own, res_dir)

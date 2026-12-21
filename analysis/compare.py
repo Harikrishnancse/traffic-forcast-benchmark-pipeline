@@ -1,7 +1,8 @@
 """Compare benchmark runs from their saved test predictions.
 
 Each run (written by model/BasicTrainer.py at test time) is a folder
-    results/<DATASET>/<run_name>/predictions.npy, targets.npy   [num_windows, pred_len, num_nodes]
+    results/<DATASET>/<run_name>/predictions.npy   [num_windows, pred_len, num_nodes]  (float16)
+with the test targets saved once per split in results/<DATASET>/test_targets/ (older runs: <run_name>/targets.npy)
 where window i is the i-th test window in time order, so window i / horizon step h
 predicts the absolute test target index i + h.
 
@@ -52,10 +53,22 @@ class Acc:
         return self.ae / self.n, np.sqrt(self.se / self.n), self.ape / self.n_ape
 
 
+def targets_path(run_dir, meta):
+    """Shared targets (meta "targets_file", relative to results/<dataset>/) or the run's own targets.npy (older runs)."""
+    own = os.path.join(run_dir, 'targets.npy')
+    if meta.get('targets_file'):
+        path = os.path.join(os.path.dirname(run_dir), meta['targets_file'])
+        if os.path.isfile(path):
+            return path
+    if os.path.isfile(own):
+        return own
+    raise FileNotFoundError(f'{run_dir}: no test targets (looked for {meta.get("targets_file")} and targets.npy)')
+
+
 def evaluate_run(run_dir, ref_targets, horizons):
     meta = json.load(open(os.path.join(run_dir, 'meta.json')))
     pred = np.load(os.path.join(run_dir, 'predictions.npy'), mmap_mode='r')
-    true = np.load(os.path.join(run_dir, 'targets.npy'), mmap_mode='r')
+    true = np.load(targets_path(run_dir, meta), mmap_mode='r')
     if ref_targets is not None and (true.shape != ref_targets.shape or
                                     not np.allclose(true[::97], ref_targets[::97], atol=1e-3)):
         raise ValueError(f'{run_dir}: test targets differ from the first run (different split/windows?)')
