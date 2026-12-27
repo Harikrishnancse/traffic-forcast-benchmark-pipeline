@@ -224,6 +224,8 @@ Each run's log also prints their overall values, as `Median MAE` and `Geometric 
 
 The table printed at the end shows Mean / Median / Geometric MAE, Mean / Median / GM RMSE, MAPE and MAE_aggregated; the metrics per horizon are in the CSV files. Mean RMSE is the usual RMSE over all points. Median and GM RMSE are taken over the RMSE of each test window, because over single points they would equal the median and geometric MAE.
 
+[docs/metrics.md](docs/metrics.md) explains windows, forecasts, every metric and the aggregation step by step, with a small worked example.
+
 `compare.py` checks that every run has identical test targets, so runs with a different split or window length are rejected rather than mixed in.
 
 ### Box plot of the absolute errors
@@ -287,6 +289,7 @@ conf/<Model>/           one config per model;  conf/general_conf/ for data and t
 lib/                    data loading, metrics, graph helpers
 analysis/compare.py     builds summary.csv and per_horizon.csv from saved predictions
 analysis/plot_ae_box.py box plot of the absolute errors of every saved run
+docs/metrics.md         how the metrics are calculated, with a worked example
 reports/, research_notes/   literature survey of traffic forecasting benchmarks
 ```
 
