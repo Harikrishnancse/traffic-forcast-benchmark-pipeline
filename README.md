@@ -220,7 +220,7 @@ Rebuild the comparison tables at any time:
 python analysis/compare.py --dataset PEMS07M
 ```
 
-MedAE and GMAE are computed only by `compare.py`, not in the run logs. They need no new model runs, only the saved predictions. Both describe the typical error and are little affected by a few very large ones, unlike RMSE. In GMAE, errors smaller than float16 can resolve (about 0.016 at 60 mph) count as that size, since a single zero error would make the geometric mean 0.
+Each run's log also prints their overall values, as `Median MAE` and `Geometric MAE` on the line with the window count. For older runs, `compare.py` computes them from the saved predictions, so no model needs rerunning. Both describe the typical error and are little affected by a few very large ones, unlike RMSE. In GMAE, errors smaller than float16 can resolve (about 0.016 at 60 mph) count as that size, since a single zero error would make the geometric mean 0.
 
 `compare.py` checks that every run has identical test targets, so runs with a different split or window length are rejected rather than mixed in.
 

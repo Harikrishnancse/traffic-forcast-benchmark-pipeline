@@ -7,6 +7,7 @@ from lib.logger import get_logger
 from lib.metrics import All_Metrics
 from tqdm import tqdm
 from lib.data_process import get_key_from_value
+from analysis.compare import Acc
 
 
 class Trainer(object):
@@ -181,12 +182,24 @@ class Trainer(object):
         rmse = (rmse / total_count) ** 0.5
         mape /= total_mape_count
         print('last batch', output.shape, y_lbl.shape)
-        print(total_batch, total_count, total_mape_count)
+        median_ae, geometric_ae = median_and_geometric_mae(all_preds, all_trues, args.mae_thresh)
+        print('windows: {} | points: {} (MAPE: {}) | Mean MAE: {:.3f} | Median MAE: {:.3f} | Geometric MAE: {:.3f}'.format(
+            total_batch, total_count, total_mape_count, mae, median_ae, geometric_ae))
 
         logger.info("Average Horizon, MAE: {:.2f}, RMSE: {:.2f}, MAPE: {:.4f}%, CORR:{:.4f}".format(
             mae, rmse, mape * 100, corr))
         save_predictions(args, all_preds, all_trues,
                          {'MAE': float(mae), 'RMSE': float(rmse), 'MAPE': float(mape)}, logger)
+
+
+def median_and_geometric_mae(preds, trues, mae_thresh):
+    """Median and geometric mean of the absolute errors, from float16 predictions as in analysis/compare.py."""
+    acc, abs_err = Acc(), []
+    for p, t in zip(preds, trues):
+        p = p.astype(np.float16)
+        acc.add(p, t, mae_thresh, mae_thresh)
+        abs_err.append(np.abs(p.astype(np.float32) - t)[t > mae_thresh])
+    return float(np.median(np.concatenate(abs_err))), float(acc.gmae())
 
 
 def save_predictions(args, preds, trues, metrics, logger):

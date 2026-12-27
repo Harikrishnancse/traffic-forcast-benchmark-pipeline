@@ -152,8 +152,9 @@ def main():
             for h, values in enumerate(zip(*metrics)):
                 w.writerow([run, h + 1, *values])
 
-    cols = ['MAE_avg', 'RMSE_avg', 'MAPE_avg', 'MedAE_avg', 'GMAE_avg'] + [f'MAE@{h}' for h in a.horizons] + ['MAE_aggregated']
-    print('\n' + f'{"run":32s}' + ''.join(f'{c:>15s}' for c in cols))
+    cols = {'MAE_avg': 'Mean MAE', 'MedAE_avg': 'Median MAE', 'GMAE_avg': 'Geometric MAE', 'RMSE_avg': 'RMSE', 'MAPE_avg': 'MAPE',
+            **{f'MAE@{h}': f'MAE@{h}' for h in a.horizons}, 'MAE_aggregated': 'MAE_aggregated'}
+    print('\n' + f'{"run":32s}' + ''.join(f'{label:>15s}' for label in cols.values()))
     for r in rows:
         print(f'{r["run"]:32s}' + ''.join(f'{(r[c] * 100 if "MAPE" in c else r[c]):15.3f}' for c in cols))
     print(f'\n(MAPE in %) Wrote {res_dir}/summary.csv and per_horizon.csv')
