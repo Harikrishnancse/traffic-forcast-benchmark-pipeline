@@ -222,6 +222,8 @@ python analysis/compare.py --dataset PEMS07M
 
 Each run's log also prints their overall values, as `Median MAE` and `Geometric MAE` on the line with the window count. For older runs, `compare.py` computes them from the saved predictions, so no model needs rerunning. Both describe the typical error and are little affected by a few very large ones, unlike RMSE. In GMAE, errors smaller than float16 can resolve (about 0.016 at 60 mph) count as that size, since a single zero error would make the geometric mean 0.
 
+The table printed at the end shows Mean / Median / Geometric MAE, Mean / Median / GM RMSE, MAPE and MAE_aggregated; the metrics per horizon are in the CSV files. Mean RMSE is the usual RMSE over all points. Median and GM RMSE are taken over the RMSE of each test window, because over single points they would equal the median and geometric MAE.
+
 `compare.py` checks that every run has identical test targets, so runs with a different split or window length are rejected rather than mixed in.
 
 ### Box plot of the absolute errors

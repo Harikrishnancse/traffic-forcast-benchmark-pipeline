@@ -16,6 +16,8 @@ For every run this script computes
   * MedAE / GMAE     : median and geometric mean of the absolute errors, same points as MAE. Errors smaller than
                        float16 can resolve (about 0.016 at 60 mph) count as that size in GMAE, because one zero
                        error would make the geometric mean 0
+  * RMSE_window_*    : mean, median and geometric mean of the RMSE of each test window (all its steps and sensors).
+                       Over single points, a median or geometric mean "RMSE" would equal MedAE or GMAE
 
 Outputs (in results/<DATASET>/):
   summary.csv        one row per run (window + aggregated metrics)
@@ -92,12 +94,15 @@ def evaluate_run(run_dir, ref_targets, horizons):
 
     overall, per_step = Acc(), Acc((H,))
     abs_err = np.empty((W, H, N), dtype=np.float32)       # kept for the medians
+    win_rmse = np.empty(W)
     agg_sum = np.zeros((W + H - 1, N)); agg_cnt = np.zeros((W + H - 1, 1)); agg_true = np.zeros((W + H - 1, N))
     for s in range(0, W, CHUNK):
         p = np.asarray(pred[s:s + CHUNK], dtype=np.float64); t = np.asarray(true[s:s + CHUNK], dtype=np.float64)
         overall.add(p, t, mt, mpt)
         per_step.add(p, t, mt, mpt, axis=(0, 2))
         abs_err[s:s + CHUNK] = np.where(t > mt, np.abs(p - t), np.nan)
+        win = Acc((len(p),)); win.add(p, t, mt, mpt, axis=(1, 2))
+        win_rmse[s:s + CHUNK] = win.result()[1]
         for i in range(p.shape[0]):                       # window s+i covers series steps s+i .. s+i+H-1
             agg_sum[s + i:s + i + H] += p[i]; agg_cnt[s + i:s + i + H] += 1; agg_true[s + i:s + i + H] = t[i]
     agg_pred = (agg_sum / agg_cnt).astype(np.float32)
@@ -111,7 +116,9 @@ def evaluate_run(run_dir, ref_targets, horizons):
     row = {'run': meta['run_name'], 'model': meta['model'], 'mode': meta['mode'],
            'epochs': meta['epochs'] if meta['mode'] != 'test' else 0, 'batch_size': meta['batch_size'],
            'windows': W, 'pred_len': H, 'MAE_avg': mae, 'RMSE_avg': rmse, 'MAPE_avg': mape,
-           'MedAE_avg': median_valid(abs_err), 'GMAE_avg': overall.gmae()}
+           'MedAE_avg': median_valid(abs_err), 'GMAE_avg': overall.gmae(),
+           'RMSE_window_mean': np.nanmean(win_rmse), 'RMSE_window_median': np.nanmedian(win_rmse),
+           'RMSE_window_gmean': np.exp(np.nanmean(np.log(win_rmse)))}
     for h in horizons:
         row[f'MAE@{h}'], row[f'RMSE@{h}'], row[f'MAPE@{h}'] = h_mae[h - 1], h_rmse[h - 1], h_mape[h - 1]
         row[f'MedAE@{h}'], row[f'GMAE@{h}'] = h_med[h - 1], h_gm[h - 1]
@@ -152,12 +159,14 @@ def main():
             for h, values in enumerate(zip(*metrics)):
                 w.writerow([run, h + 1, *values])
 
-    cols = {'MAE_avg': 'Mean MAE', 'MedAE_avg': 'Median MAE', 'GMAE_avg': 'Geometric MAE', 'RMSE_avg': 'RMSE', 'MAPE_avg': 'MAPE',
-            **{f'MAE@{h}': f'MAE@{h}' for h in a.horizons}, 'MAE_aggregated': 'MAE_aggregated'}
+    cols = {'MAE_avg': 'Mean MAE', 'MedAE_avg': 'Median MAE', 'GMAE_avg': 'Geometric MAE', 'RMSE_avg': 'Mean RMSE',
+            'RMSE_window_median': 'Median RMSE', 'RMSE_window_gmean': 'GM RMSE', 'MAPE_avg': 'MAPE',
+            'MAE_aggregated': 'MAE_aggregated'}
     print('\n' + f'{"run":32s}' + ''.join(f'{label:>15s}' for label in cols.values()))
     for r in rows:
         print(f'{r["run"]:32s}' + ''.join(f'{(r[c] * 100 if "MAPE" in c else r[c]):15.3f}' for c in cols))
-    print(f'\n(MAPE in %) Wrote {res_dir}/summary.csv and per_horizon.csv')
+    print('\nMean RMSE: over all points. Median / GM RMSE: median / geometric mean of the RMSE of each test window.')
+    print(f'(MAPE in %) Wrote {res_dir}/summary.csv and per_horizon.csv')
 
 
 if __name__ == '__main__':
