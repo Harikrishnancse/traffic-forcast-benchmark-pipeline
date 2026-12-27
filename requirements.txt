@@ -14,4 +14,5 @@ tslearn>=0.6.4,<0.7
 fastdtw
 tqdm
 pillow>=10
+matplotlib>=3.10
 chronos-forecasting>=3.0
