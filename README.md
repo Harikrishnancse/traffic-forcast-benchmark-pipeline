@@ -4,7 +4,7 @@ A benchmark of graph deep learning models and spatio-temporal foundation models 
 
 - **Task:** forecast the next 288 steps (24 h) from the last 288 steps (24 h).
 - **Split:** chronological, with train, validation and test at 50 % / 10 % / 40 %. This gives 4,493 test windows.
-- **Metrics:** MAE, RMSE and MAPE. MAE and RMSE skip points where the true value is 0 (missing); MAPE skips points where it is ≤ 0.001. They are reported for the average over all horizon steps and at 1 h, 3 h, 6 h, 12 h and 24 h.
+- **Metrics:** MAE, RMSE, MAPE, MedAE (median absolute error) and GMAE (geometric mean absolute error). All except MAPE skip points where the true value is 0 (missing); MAPE skips points where it is ≤ 0.001. They are reported for the average over all horizon steps and at 1 h, 3 h, 6 h, 12 h and 24 h.
 - **Tested on:** one NVIDIA RTX 4090 (24 GB), Python 3.11, torch 2.14, chronos-forecasting 3.0.0.
 
 The code base is [OpenCity](https://github.com/HKUDS/OpenCity), extended with run tags, saved test predictions, a comparison script and new models (see [Credits](#credits)).
@@ -212,13 +212,15 @@ Model settings are in `conf/<Model>/<Model>.conf`. Any setting in those files ca
 | Every test window's prediction, `[4493, 288, 228]`, real units, float16 (about 0.6 GB) | `results/PEMS07M/<run>/predictions.npy`, `meta.json` |
 | Ground truth for those windows, float32, saved once and shared by every run with the same split (about 1.2 GB) | `results/PEMS07M/test_targets/his288_pred288_val0.1_test0.4.npy` |
 | One row per run: average and per-horizon metrics, plus metrics of the aggregated forecast | `results/PEMS07M/summary.csv` |
-| MAE / RMSE / MAPE for every horizon step 1–288, every run | `results/PEMS07M/per_horizon.csv` |
+| MAE / RMSE / MAPE / MedAE / GMAE for every horizon step 1–288, every run | `results/PEMS07M/per_horizon.csv` |
 
 Rebuild the comparison tables at any time:
 
 ```bash
 python analysis/compare.py --dataset PEMS07M
 ```
+
+MedAE and GMAE are computed only by `compare.py`, not in the run logs. They need no new model runs, only the saved predictions. Both describe the typical error and are little affected by a few very large ones, unlike RMSE. In GMAE, errors smaller than float16 can resolve (about 0.016 at 60 mph) count as that size, since a single zero error would make the geometric mean 0.
 
 `compare.py` checks that every run has identical test targets, so runs with a different split or window length are rejected rather than mixed in.
 
