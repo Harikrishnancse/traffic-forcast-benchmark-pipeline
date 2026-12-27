@@ -100,11 +100,12 @@ Run everything from the repository root with the venv active. `run_all.sh` runs 
 | Command | Runs |
 |---|---|
 | `bash run_all.sh` | Default set: STGCN, AGCRN, GWN + OpenCity Plus/Base/Mini zero-shot |
-| `TAGS=new bash run_all.sh` | Only the newly added models: CustomGCN, CustomGNN, Chronos-2, Chronos-3-base, Chronos-Bolt-base |
+| `TAGS=new bash run_all.sh` | Only the newly added models: CustomGCN, CustomGNN, Chronos-2, Chronos-3-base, Chronos-Bolt-base, OpenCity-ICL |
 | `TAGS=custom bash run_all.sh` | CustomGCN + CustomGNN |
 | `TAGS=core bash run_all.sh` | All 10 baselines + CustomGCN + CustomGNN + zero-shot OpenCity Plus + Chronos-3-base (14 runs); no fine-tuning |
 | `TAGS=chronos bash run_all.sh` | The three Chronos zero-shot runs |
-| `TAGS=stfm bash run_all.sh` | Spatio-temporal foundation models: OpenCity + Chronos-2/3 |
+| `TAGS=icl bash run_all.sh` | OpenCity Plus corrected with its own past errors, static and rolling (see [OpenCity-ICL](#opencity-icl)) |
+| `TAGS=stfm bash run_all.sh` | Spatio-temporal foundation models: OpenCity (including ICL) + Chronos-2/3 |
 | `TAGS=baseline bash run_all.sh` | All 10 graph baselines |
 | `TAGS="new,opencity" bash run_all.sh` | Several tags: a run is picked if it has any of them |
 | `MODELS="CustomGNN Chronos2-zeroshot" bash run_all.sh` | Exact run names |
@@ -167,8 +168,19 @@ ECity is not downloaded by `download_data.sh`. Copy `ECity_speed.npz` and `ECity
 | **Chronos2-zeroshot** | New: Chronos-2; the 228 sensors of a window are forecast jointly, so it attends across sensors | `new stfm tsfm chronos zeroshot` |
 | **Chronos3-base-zeroshot** | New: Chronos-3-base, joint across sensors like Chronos-2 | `new core stfm tsfm chronos zeroshot` |
 | **ChronosBolt-base-zeroshot** | New: Chronos-Bolt-base, each sensor on its own | `new tsfm chronos zeroshot` |
+| **OpenCity-plus-ICL-static** | New: frozen OpenCity Plus + retrieved errors from the training period | `new opencity stfm icl` |
+| **OpenCity-plus-ICL-rolling** | New: the same, but the memory also grows during the test period | `new opencity stfm icl` |
 
 Chronos is a time-series foundation model. In this benchmark it counts as a spatio-temporal foundation model only in its joint (multivariate) mode, where it shares information across sensors. It does not use the road graph.
+
+#### OpenCity-ICL
+
+OpenCity's weights stay frozen. The model stores OpenCity's errors on past windows (one per hour). For each test window it finds the most similar past windows and adds a weighted mean of their errors to the forecast. Similarity uses the input history, OpenCity's forecast and the time of day. The key set, number of neighbours, temperature and strength are chosen on the validation period; the choice is printed in the run's log. Settings are in `conf/OpenCityICL/OpenCityICL.conf`.
+
+- **Static** retrieves only from the training period. Use this one to compare with the other models.
+- **Rolling** also retrieves from later windows, including test windows, once their true values are known at the forecast time. The other models do not get this information, so report it as an online setting.
+
+Neither is strictly zero-shot: both use errors from the training period and tune on the validation period.
 
 ### 2.3 Run one model directly
 

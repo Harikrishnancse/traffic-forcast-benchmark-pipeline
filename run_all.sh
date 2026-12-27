@@ -5,9 +5,10 @@
 #
 # Every run has tags; pick runs by tag or by name (from the repo root, with the venv active):
 #   bash run_all.sh                          # default: STGCN AGCRN GWN + OpenCity zero-shot (as before)
-#   TAGS=new bash run_all.sh                 # only the newly added models: CustomGCN, CustomGNN, Chronos
+#   TAGS=new bash run_all.sh                 # only the newly added models: CustomGCN, CustomGNN, Chronos, OpenCity-ICL
 #   TAGS="custom" bash run_all.sh            # CustomGCN + CustomGNN
 #   TAGS=core bash run_all.sh                # 10 baselines + CustomGCN + CustomGNN + zero-shot OpenCity-plus and Chronos-3-base
+#   TAGS=icl bash run_all.sh                 # OpenCity-plus corrected with its own past errors (static + rolling)
 #   TAGS="stfm" bash run_all.sh              # spatio-temporal foundation models (OpenCity + Chronos-2/3)
 #   TAGS="new,opencity" bash run_all.sh      # several tags: a run is picked if it has any of them
 #   MODELS="CustomGNN Chronos2-zeroshot" bash run_all.sh    # exact run names
@@ -21,7 +22,7 @@
 #   DATASET="PEMS07M ECity_speed" BATCH_SIZE="PEMS07M:64 ECity_speed:32" TAGS=custom bash run_all.sh
 #                                            # both datasets, batch size per dataset (a plain number = all datasets)
 #
-# Tags: default, core, baseline, gcn, gnn, transformer, opencity, stfm, tsfm, chronos, zeroshot, finetune, new, custom
+# Tags: default, core, baseline, gcn, gnn, transformer, opencity, stfm, tsfm, chronos, zeroshot, finetune, icl, new, custom
 # Needs: data/<DATASET>/ and model_weights/OpenCity/OpenCity-{plus,base,mini}.pth  ->  bash download_data.sh
 #        Chronos runs: pip install "chronos-forecasting>=3.0", weights in model_weights/Chronos/<name>/ (download_data.sh)
 # Logs:  logs/<DATASET>/<run>.log  (each ends with "Average Horizon, MAE: ..., RMSE: ..., MAPE: ...")
@@ -71,6 +72,8 @@ CustomGNN|new core custom gnn|-mode ori -model CustomGNN $TRAIN
 Chronos2-zeroshot|new stfm tsfm chronos zeroshot|-mode test -model Chronos --real_value True --chronos_model chronos-2 --chronos_multivariate True
 Chronos3-base-zeroshot|new core stfm tsfm chronos zeroshot|-mode test -model Chronos --real_value True --chronos_model chronos-3-base --chronos_multivariate True
 ChronosBolt-base-zeroshot|new tsfm chronos zeroshot|-mode test -model Chronos --real_value True --chronos_model chronos-bolt-base --chronos_multivariate False --chronos_batch_series 512
+OpenCity-plus-ICL-static|new opencity stfm icl|-mode test -model OpenCityICL -load_pretrain_path ../OpenCity/OpenCity-plus.pth $PLUS --icl_memory static
+OpenCity-plus-ICL-rolling|new opencity stfm icl|-mode test -model OpenCityICL -load_pretrain_path ../OpenCity/OpenCity-plus.pth $PLUS --icl_memory rolling
 "
 
 has_word() {   # has_word "<words>" <word>

@@ -61,11 +61,14 @@ class Traffic_model(nn.Module):
         elif self.model == 'Chronos':
             from Chronos.Chronos import Chronos
             self.predictor = Chronos(args_predictor, args.device, dim_in)
+        elif self.model == 'OpenCityICL':
+            from OpenCityICL.OpenCityICL import OpenCityICL
+            self.predictor = OpenCityICL(args_predictor, args.dataset_use, args.device, dim_in)
         else:
             raise ValueError
 
     def forward(self, source, label, select_dataset, batch_seen=None):
-        if self.model == 'OpenCity':
+        if self.model in ('OpenCity', 'OpenCityICL'):
             x_predic = self.predictor(source, label, select_dataset)
         elif self.model == 'CustomGNN':
             # value + raw calendar features (time of day, day of week)
