@@ -1,6 +1,6 @@
 # How the traffic benchmark calculates its metrics
 
-Every model forecasts the next 24 hours from the last 24 hours, and a new forecast starts every 5 minutes. Mean MAE scores each of those forecasts separately and is the main number to report. MAE\_aggregated first averages all forecasts made for the same moment, so it is lower and answers a different question.
+Every model forecasts the next 24 hours from the last 24 hours, and a new forecast starts every 5 minutes. Mean MAE scores each of those forecasts separately and is the main number to report. MAE\_aggregated first averages all forecasts made for the same moment, so it is usually lower and answers a different question.
 
 The sections below follow one small example by hand: one sensor, 8 time steps, 3 input steps and 3 forecast steps. Its speeds are made up. The benchmark’s own script, `analysis/compare.py`, gives the same results for it.
 
@@ -67,21 +67,60 @@ Window 1 has errors 1, 2 and 6:
 - **Missing values are skipped.** A true value of 0 means the sensor had no reading, so it is left out of every metric. MAPE also skips true values of 0.001 or less.
 - **Tiny errors have a floor in Geometric MAE.** One error of exactly 0 would make the whole geometric mean 0. Errors too small for the saved forecasts to resolve, about 0.016 mph at 60 mph, count as that size.
 
-## Aggregating overlapping forecasts
+## MAE\_aggregated: the MAE of the averaged forecast
 
-Aggregation averages all forecasts made for the same time step, and only then measures the error. In the example, MAE\_aggregated is 2.53 mph, against a Mean MAE of 3.11 mph.
+MAE\_aggregated is the error of the average, not the average of the errors. All forecasts made for the same moment are first averaged into one forecast, and only that one is compared with the true speed.
+
+### The order of the calculation is the difference
+
+Mean MAE and MAE\_aggregated use the same forecasts and the same true speeds. They only swap two steps. At step 7 of the example, two windows forecast 44 and 39 mph, and the true speed is 40 mph:
+
+![Mean MAE takes the errors 4 and 1 and averages them to 2.5 mph; MAE_aggregated averages the forecasts to 41.5 first and gets an error of 1.5 mph](images/aggregation_order.png)
+
+| | First | Then | Step 7 |
+| --- | --- | --- | --- |
+| Mean MAE | Take the error of every forecast | Average the errors | 2.5 mph |
+| MAE\_aggregated | Average the forecasts | Take the error of the average | 1.5 mph |
+
+One forecast is 4 mph too high and the other 1 mph too low, so they partly cancel in the average. If both were too high, nothing would cancel: forecasts of 44 and 42 mph give 3 mph either way.
+
+### The whole example
 
 ![Overlapping forecasts averaged per time step, then compared with the true speed: MAE_aggregated is 2.53 mph](images/aggregation.png)
-
-The calculation has three parts:
 
 1. Line up the forecasts by the time step they predict, whichever window made them.
 2. Average each column. For step 6 this is (56 + 47 + 52) ÷ 3 = 51.7 mph.
 3. Compare each average with the true speed, then take the mean of those errors: (1.0 + 0.5 + 1.7 + 1.5 + 8.0) ÷ 5 = 2.53 mph.
 
-The result is lower because forecasts that are too high and too low partly cancel. At step 7 the forecasts are 44 and 39 mph and the truth is 40 mph. Their errors are 4 and 1 mph, a mean of 2.5, but their average of 41.5 mph is off by only 1.5.
+MAE\_aggregated is 2.53 mph here, against a Mean MAE of 3.11 mph. Step 8 has only one forecast, so its error stays at 8.0 mph.
 
-Nothing cancels where a step has only one forecast. Step 8 is forecast once, so its error stays at 8.0 mph. In the benchmark this affects only the two ends of the test period; 4,206 of the 4,780 time steps have all 288 forecasts.
+### As formulas
+
+For one sensor, let $\hat{y}_{w,t}$ be the forecast of window $w$ for moment $t$, $y_t$ the true speed and $n_t$ the number of windows that forecast moment $t$:
+
+```math
+\text{Mean MAE} = \frac{\sum_t \sum_w |\hat{y}_{w,t} - y_t|}{\sum_t n_t}
+\qquad
+\text{MAE aggregated} = \frac{1}{T} \sum_t \left| \frac{1}{n_t} \sum_w \hat{y}_{w,t} - y_t \right|
+```
+
+$T$ is the number of moments, 4,780 on PEMS07M. $n_t$ is 288 for 4,206 of them and smaller at the two ends of the test period. Both metrics are then averaged over the 228 sensors.
+
+### Is it always lower than Mean MAE?
+
+For a single moment it can never be higher, because the error of an average is at most the average of the errors. Over the whole test period it is usually lower, but this is not guaranteed. Mean MAE counts a moment once per forecast, so the first and last day count less. MAE\_aggregated counts every moment equally.
+
+![Mean MAE and MAE_aggregated of 14 models and the time-of-day median baseline on PEMS07M](images/aggregation_models.png)
+
+- **All 15 model runs have a lower MAE\_aggregated.** The chart leaves out Chronos-3 (7.74 and 7.07 mph) to keep the scale readable.
+- **OpenCity-plus with static ICL gains 0.33 mph, CustomGNN only 0.11 mph.** A larger gain means the forecasts for the same moment differ more in the direction of their errors.
+- **The time-of-day median baseline gets slightly worse, by 0.08 mph.** All its forecasts for a moment are identical, so nothing cancels. Only the different weighting of the first and last day remains. The baseline is described in the [data analysis](eda_pems07m.md#7-simple-baselines-compared-with-the-models).
+
+### When to use it
+
+MAE\_aggregated answers one question: how good is a single final forecast per moment, made by averaging every forecast of it?
+
+It is not the accuracy of a forecast someone could use in advance. The average for a moment includes forecasts made 24 hours ahead and one made only 5 minutes ahead, so it is complete just 5 minutes before that moment. Use Mean MAE as the main result, and describe this one as "MAE of the averaged overlapping forecasts".
 
 ## The same calculation on PEMS07M
 

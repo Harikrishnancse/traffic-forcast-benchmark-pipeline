@@ -141,7 +141,7 @@ The same step on real data, for one sensor and one moment. This moment was picke
 2. Average them. The first and last moments of the test part have fewer than 288 forecasts; 4,206 of the 4,780 have all of them.
 3. Compare the average with the true speed. Here the average is off by 2.8 mph, while the 288 single forecasts are off by 5.4 mph on average.
 
-Aggregation happens after testing, in `analysis/compare.py`. The model never sees the averaged forecast, and the main metrics do not use it.
+Aggregation happens after testing, in `analysis/compare.py`. The model never sees the averaged forecast, and the main metrics do not use it. [MAE\_aggregated explained](metrics.md#mae_aggregated-the-mae-of-the-averaged-forecast) compares it with Mean MAE.
 
 ## 4. How are the metrics calculated?
 
