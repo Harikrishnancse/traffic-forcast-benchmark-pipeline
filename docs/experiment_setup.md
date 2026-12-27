@@ -33,7 +33,7 @@ Dark areas are slow traffic. They return at the same hours on most weekdays, and
 | Days | Weekdays only, from Tuesday 1 May 2012. Friday is followed directly by Monday |
 | Sensors | 228 |
 | Speed range | 3.0 to 82.6 mph, mean 58.9 mph |
-| Missing values | None in this file. In other datasets, a 0 counts as missing |
+| Missing values | None in this file, but some values are filled in rather than measured ([details](eda_pems07m.md#repeated-weeks)). In other datasets, a 0 counts as missing |
 
 ### Input features
 
