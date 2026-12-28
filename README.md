@@ -236,6 +236,14 @@ python analysis/plot_ae_box.py --dataset PEMS07M
 
 Draws one box per saved run, best mean MAE on top, and writes `ae_boxplot.png`, `.pdf` and `.csv` (the plotted numbers) to `results/PEMS07M/`. The box is the 25th–75th percentile, the line the median, the diamond the mean and the whiskers the 5th–95th percentile; larger errors are not drawn. Options: `--horizon 12` for one forecast step, `--runs CustomGNN PDFormer` for some runs only, `--every 10` for a quick look at every 10th test window. It needs `matplotlib` (`pip install "matplotlib>=3.10"`).
 
+### Plots of the slides
+
+```bash
+python analysis/plot_slides.py --dataset PEMS07M --runs CustomGNN PDFormer
+```
+
+Writes the speed distribution, daily pattern, model groups, and MAE by sensor and by time to `results/PEMS07M/slides/`. `--runs` takes up to 3 runs with saved predictions. For ECity, use `--dataset ECity_speed`; the group plot then reads `results/ECity_speed/summary.csv`.
+
 ### Moving results between machines
 
 `logs/`, `results/` and `model_weights/**/*.pth` are gitignored because they are large. To combine runs made on different machines, copy the run folders into one `results/PEMS07M/` and rerun `compare.py`. If you need only the numbers, `summary.csv` and `per_horizon.csv` are small enough to commit or share.
@@ -289,6 +297,7 @@ conf/<Model>/           one config per model;  conf/general_conf/ for data and t
 lib/                    data loading, metrics, graph helpers
 analysis/compare.py     builds summary.csv and per_horizon.csv from saved predictions
 analysis/plot_ae_box.py box plot of the absolute errors of every saved run
+analysis/plot_slides.py plots of the slides: distribution, daily pattern, model groups, MAE by sensor and by time
 docs/experiment_setup.md  data, pre-processing, split, model inputs and metrics, with figures
 docs/eda_pems07m.md     exploratory analysis of PEMS07M and simple baselines (analysis/eda_pems07m.py, eda_checks.py)
 docs/metrics.md         how the metrics are calculated, with a worked example
