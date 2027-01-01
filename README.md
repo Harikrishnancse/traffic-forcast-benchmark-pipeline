@@ -244,6 +244,18 @@ python analysis/plot_slides.py --dataset PEMS07M --runs CustomGNN PDFormer
 
 Writes the speed distribution, daily pattern, model groups, and MAE by sensor and by time to `results/PEMS07M/slides/`. `--runs` takes up to 3 runs with saved predictions. For ECity, use `--dataset ECity_speed`; the group plot then reads `results/ECity_speed/summary.csv`.
 
+The group plot sorts the models by what sets the influence between sensors:
+
+| Group | Influence between sensors | Models |
+|---|---|---|
+| GCN | fixed by the road graph | STGCN, TGCN, ASTGCN, STSGCN, CustomGCN |
+| GNN | graph weights learned in training | AGCRN, MTGNN, MSDR, GWN, CustomGNN |
+| Transformer | attention between sensors | PDFormer, STWA |
+| Foundation (zero-shot) | pre-trained on other datasets, not trained here | OpenCity-plus, Chronos3-base |
+| Foundation + ICL | OpenCity-plus, corrected with its past errors | ICL static, ICL rolling |
+
+A GCN is also a GNN; the two are separated here by fixed against learned weights.
+
 ### Moving results between machines
 
 `logs/`, `results/` and `model_weights/**/*.pth` are gitignored because they are large. To combine runs made on different machines, copy the run folders into one `results/PEMS07M/` and rerun `compare.py`. If you need only the numbers, `summary.csv` and `per_horizon.csv` are small enough to commit or share.

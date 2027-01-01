@@ -38,10 +38,12 @@ GREY, COLORS, INK = "#A9AFB5", ["#2A78D6", "#EB6834", "#1BAF7A"], "#1F1F1F"
 BLUES = LinearSegmentedColormap.from_list("blues", ["#f3f8fd", "#86b6ef", "#2a78d6", "#0d366b"])
 UNIT = {"PEMS07M": "mph"}                      # the ECity source does not state its unit
 FASTER_DAYS = {"ECity_speed": (2, 3)}          # days of each 7-day week, counted from 0, that are clearly faster
-GROUPS = [("Graph conv.", ["STGCN", "TGCN", "AGCRN", "ASTGCN", "STSGCN"]), ("GNN", ["GWN", "MTGNN", "MSDR"]),
-          ("Transformer", ["PDFormer", "STWA"]), ("Ours", ["CustomGCN", "CustomGNN"]),
-          ("OpenCity\n+ ICL", ["OpenCity-plus-ICL-static", "OpenCity-plus-ICL-rolling"]),
-          ("Zero-shot", ["OpenCity-plus-zeroshot", "Chronos3-base-zeroshot"])]
+# grouped by what sets the influence between sensors: fixed road graph, learned graph weights, attention, or pre-training
+GROUPS = [("GCN", ["STGCN", "TGCN", "ASTGCN", "STSGCN", "CustomGCN"]),
+          ("GNN", ["AGCRN", "MTGNN", "MSDR", "GWN", "CustomGNN"]),
+          ("Transformer", ["PDFormer", "STWA"]),
+          ("Foundation\n(zero-shot)", ["OpenCity-plus-zeroshot", "Chronos3-base-zeroshot"]),
+          ("Foundation\n+ ICL", ["OpenCity-plus-ICL-static", "OpenCity-plus-ICL-rolling"])]
 plt.rcParams.update({"font.size": 11, "axes.spines.top": False, "axes.spines.right": False, "axes.edgecolor": "#C8C8C8",
                      "axes.titleweight": "bold", "axes.titlesize": 13, "axes.axisbelow": True, "legend.frameon": False})
 
